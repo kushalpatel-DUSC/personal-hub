@@ -231,3 +231,37 @@ nav [aria-current]{color:var(--ink)}nav [aria-current] span{background:rgba(var(
 #toast{position:fixed;left:16px;right:16px;bottom:calc(92px + env(safe-area-inset-bottom));max-width:480px;margin:auto;background:rgba(var(--barbg),.94);color:var(--ink);box-shadow:inset 0 0 0 1px var(--gb),0 8px 26px rgba(0,0,0,.4);border-radius:999px;padding:6px 10px 6px 20px;display:flex;align-items:center;justify-content:space-between;z-index:6;min-height:50px}#toast[hidden]{display:none}
 @media(min-width:721px){dialog{margin:auto;border-radius:24px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* To-do lists and their calendar. A list keeps one color (--c) on its ticks, its calendar dots and its name tag. */
+.td .t{min-height:56px}.td .chk{width:30px;height:30px;margin:0 7px}.td .chk svg{width:18px;height:18px}.td .nm{font-size:16px}
+.hb.td.done{background:var(--card);box-shadow:none}.td.done .nm{color:var(--mut);text-decoration:line-through}.td.late .nm+.sm{color:var(--warn)}
+[data-theme=light] .hb.td.done{background:var(--panel);box-shadow:inset 0 0 0 1px var(--gb),0 1px 3px rgba(24,40,90,.06)}[data-theme=light] .td.done .chk{box-shadow:none}
+.tdh{padding-right:8px}.tdh .g,.cdh .g{flex:1}.tdh h2{font-size:18px;color:var(--ink)}.tdh .tag{width:10px;height:10px;margin-right:2px}.tdh .ico{color:var(--pri-ink);margin:-8px 0}.tdh .lnk{margin:-8px 8px -8px 0}
+.tde{padding:2px 20px 6px}.tdf{padding:18px 14px 0}.tdf .btn{width:100%}.tdm{padding:2px 20px 0}.tdm .lnk{min-height:0}.tdb{padding:0 16px}
+.tfl{font-weight:650;font-size:15px;margin-bottom:5px}
+.bdg{position:absolute;top:-2px;left:calc(50% + 5px);min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:var(--a1);color:var(--on);font:700 10px/16px var(--txt);font-style:normal;text-align:center}
+nav button span{position:relative}
+nav{padding-left:8px;padding-right:8px}nav div{grid-template-columns:repeat(7,minmax(0,1fr));padding:5px 3px}nav button{font-size:11px;letter-spacing:-.01em}
+.cd{margin:0 14px 8px;border-radius:18px;background:var(--card);padding:8px 6px 8px 16px}.cd.now{box-shadow:inset 0 0 0 1px rgba(var(--ac1),.5)}
+[data-theme=light] .cd{background:var(--panel);box-shadow:inset 0 0 0 1px var(--gb),0 1px 3px rgba(24,40,90,.06)}[data-theme=light] .cd.now{box-shadow:inset 0 0 0 1.5px rgba(var(--ac1),.6)}
+.cdh{display:flex;align-items:center;min-height:40px}.cdh h3 span{font-weight:500;color:var(--mut);margin-left:8px}.cdh .ico{color:var(--pri-ink);width:40px;height:40px}
+.ce{display:flex;align-items:stretch;border-top:1px solid var(--line);margin-right:10px}.ce0{padding:0 0 6px}
+.cm{flex:none;width:40px;min-height:44px;display:grid;place-items:center;margin-left:-8px}
+.rg{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 70%,transparent);color:var(--on)}.rg svg{width:14px;height:14px}
+.rg.on{background:var(--c);box-shadow:none}.rg.pl{width:10px;height:10px;background:var(--c);box-shadow:none}.rg.no{box-shadow:none;border:1.5px dashed var(--edge)}
+span.cm .rg.on{opacity:.55}
+.cn{flex:1;text-align:left;padding:7px 0;display:grid;align-content:center}.cn .nm{font-weight:600;line-height:1.25}.ce.done .nm{color:var(--mut)}.ce.late .sm{color:var(--warn)}
+.gdm{display:inline-block;width:9px;height:9px;background:var(--warn);transform:rotate(45deg);border-radius:1.5px;flex:none}
+.lg{display:flex;flex-wrap:wrap;gap:4px 16px;padding:8px 20px}.lg span{display:inline-flex;align-items:center;white-space:nowrap}.lg .gdm{margin-right:8px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;padding:0 10px}.cal .wd{text-align:center;font-size:12px;font-weight:650;color:var(--mut);padding:2px 0 4px}
+.cc{display:grid;justify-items:center;align-content:start;gap:5px;min-height:52px;padding:7px 0 5px;border-radius:12px;background:var(--card);font-size:15px}.cc b{font-weight:600;line-height:1.1}
+.cc.out{background:none}.cc.out b{color:var(--mut);font-weight:500}.cc.now b{color:var(--pri-ink);font-weight:800}.cc.sel{box-shadow:inset 0 0 0 1.5px var(--a1)}
+[data-theme=light] .cc:not(.out){background:var(--panel);box-shadow:inset 0 0 0 1px var(--gb)}[data-theme=light] .cc.sel{box-shadow:inset 0 0 0 1.5px var(--a1)}
+.dots{display:flex;align-items:center;gap:3px;height:8px}.dots i{width:6px;height:6px;border-radius:50%;background:var(--c)}.dots i.f{opacity:.4}.dots i.h{background:none;box-shadow:inset 0 0 0 1.5px var(--mut)}
+.dots i.gdm{width:6px;height:6px;border-radius:1px;background:var(--warn)}.dots em{font:700 10px/8px var(--txt);color:var(--mut)}
+[data-dense] .td .t{min-height:46px}[data-dense] .td .chk{width:26px;height:26px;margin:0 5px}[data-dense] .td .chk svg{width:16px;height:16px}[data-dense] .td .nm{font-size:15px}
+[data-dense] .tdh h2{font-size:16px}[data-dense] .tde{padding:0 16px 4px}[data-dense] .tdf{padding:12px 10px 0}[data-dense] .tdm{padding:0 16px}
+[data-dense] .cd{margin:0 10px 5px;border-radius:14px;padding:4px 4px 4px 13px}[data-dense] .cdh{min-height:34px}[data-dense] .cdh .ico{width:36px;height:34px}
+[data-dense] .cm{min-height:38px;width:36px}[data-dense] .cn{padding:5px 0}[data-dense] .cn .nm{font-size:15px}[data-dense] .rg{width:20px;height:20px}[data-dense] .rg.pl{width:9px;height:9px}
+[data-dense] .cc{min-height:44px;padding:5px 0 4px;gap:4px;font-size:14px;border-radius:10px}[data-dense] .lg{padding:6px 16px}
+[data-dense] nav button{font-size:10.5px}

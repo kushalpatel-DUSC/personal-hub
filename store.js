@@ -1,6 +1,6 @@
 /* Saving. Every change goes to a small outbox on the phone first, then to the private database,
    so a dropped signal does not lose a tick. Documents: "settings", "h-<id>" per habit, "m-YYYY-MM" per month, "food" for meal numbers, "w-<monday>" per week of meals,
-   "j-YYYY-MM" per month of journal entries, "g-<id>" per goal, "games" for the sports fixtures list. */
+   "j-YYYY-MM" per month of journal entries, "g-<id>" per goal, "games" for the sports fixtures list, "todo" for the to-do lists. */
 const Store = (() => {
   const LS = { get(k, f) { try { return JSON.parse(localStorage.getItem(k)) ?? f; } catch { return f; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } } };
   let docs = {}, server = {}, box = LS.get("ht-box", []), col = null, mode = "wait", onchange = () => {}, busy = false, retry = 0;

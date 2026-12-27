@@ -12,7 +12,7 @@ const TICK = '<svg viewBox="0 0 20 20" width="20" fill="none" stroke="currentCol
 const ic = p => `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const iconFor = h => ic(ICONS[iconKey(h)]);
 const I = { more: ic('<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>'), l: ic('<path d="M15 5l-7 7 7 7"/>'), r: ic('<path d="M9 5l7 7-7 7"/>'), x: ic('<path d="M6 6l12 12M18 6L6 18"/>'), up: ic('<path d="M6 14l6-6 6 6"/>') };
-const TABS = [["today", "Today", '<path d="M4 12l5 5L20 6"/>'], ["meals", "Meals", '<path d="M3 11h18a9 9 0 0 1-18 0zM9 7c0-2 2-2 2-4M14 7c0-2 2-2 2-4"/>'], ["journal", "Journal", '<path d="M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM9 3v18M12.5 8H16M12.5 12H16"/>'], ["goals", "Goals", '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>'], ["progress", "Progress", '<path d="M4 20V10M10 20V4M16 20v-8M21 20H3"/>'], ["habits", "Setup", '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>']];
+const TABS = [["today", "Today", '<path d="M4 12l5 5L20 6"/>'], ["todo", "To-do", '<path d="M4 6.5l1.5 1.5 3-3M4 12.5l1.5 1.5 3-3M4 18.5l1.5 1.5 3-3M12.5 6.5H20M12.5 12.5H20M12.5 18.5H20"/>'], ["meals", "Meals", '<path d="M3 11h18a9 9 0 0 1-18 0zM9 7c0-2 2-2 2-4M14 7c0-2 2-2 2-4"/>'], ["journal", "Journal", '<path d="M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM9 3v18M12.5 8H16M12.5 12H16"/>'], ["goals", "Goals", '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>'], ["progress", "Progress", '<path d="M4 20V10M10 20V4M16 20v-8M21 20H3"/>'], ["habits", "Setup", '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>']];
 const PRESET = [
   { name: "Workout", cat: "Training", when: "day", freq: "week", n: 3, on: 1, why: "3 a week, and a 4th is a bonus. Rest days never break a streak." },
   { name: "30-minute walk", cat: "Training", when: "day", freq: "day", n: 1, on: 1, why: "Easy daily movement on top of workouts." },
@@ -51,7 +51,7 @@ const IDEAS = [
   idea("Training", "am", "month", 1, "Took progress photos")];
 const ALL = [...IDEAS, ...PRESET];
 
-let T = E.today(), tab = "today", pv = "month", MU = null, LF = null, XT = null, day = T, ym = T.slice(0, 7), yr = +T.slice(0, 4), range = 90, dlg = null, undo = null, H = [], S = {}, downloads = null, ready = false;
+let T = E.today(), tab = "today", pv = "month", MU = null, LF = null, XT = null, TV = null, day = T, ym = T.slice(0, 7), yr = +T.slice(0, 4), range = 90, dlg = null, undo = null, H = [], S = {}, downloads = null, ready = false;
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const rec = d => Store.docs["m-" + d.slice(0, 7)]?.days?.[d] || {};
 const log = d => rec(d).h;
@@ -127,7 +127,7 @@ function vToday() {
   const r = rec(day), nx = day === T ? nextUp() : null;
   const next = nx ? `<div class="next"><div class="g"><p class="lb">Next up</p><p class="nm">${esc(nx.name)}</p>${nx.cue ? `<p class="sm mut">${esc(nx.cue)}</p>` : ""}</div><button class="btn" data-a="open" data-k="guide" data-x="${nx.id}">Help me do it</button></div>` : "";
   const jp = LF.preview(day);
-  return hero + '<div class="sheet">' + LF.pins() + (day === T ? XT.gameDay() : "") + next + MU.fuel(day) + nudge + LF.one(day) + (groups || '<div class="pad mut">Nothing scheduled for this day.</div>') + MU.adds(day) + rev + (day === T ? XT.card() : "") +
+  return hero + '<div class="sheet">' + LF.pins() + (day === T ? XT.gameDay() : "") + next + MU.fuel(day) + nudge + LF.one(day) + (groups || '<div class="pad mut">Nothing scheduled for this day.</div>') + TV.today(day) + MU.adds(day) + rev + (day === T ? XT.card() : "") +
     `<div class="sec"><div class="row"><div class="g"><h3>Weight</h3><p class="sm mut">${r.w ? `${r.w} ${unit()} on ${nice(day)}` : "Optional. A few mornings a week is plenty."}</p></div><button class="btn q" data-a="open" data-k="weigh" data-x="${day}">${r.w ? "Edit" : "Add"}</button></div>
     <div class="row" style="margin-top:14px"><div class="g"><h3>Journal</h3><p class="sm mut" style="overflow-wrap:anywhere">${esc(jp || "Rate the day, one win, one snag, one thing for tomorrow.")}</p></div><button class="btn q" data-a="open" data-k="jour" data-x="${day}">${jp ? "Edit" : "Write"}</button></div></div></div>`;
 }
@@ -289,9 +289,9 @@ function startT() {
 }
 function stopT() { if (!TM) return; clearInterval(TM.id); const { idle } = TM; TM = null; if ($("#tmb")) { $("#tmb").textContent = "Start timer"; $("#tml").textContent = idle[0]; $("#tmt").textContent = idle[1]; $$("#parts li").forEach(l => l.classList.remove("on")); } }
 function freqUI() { const f = $("#e-freq"); if (!f) return; $("#e-days").hidden = f.value !== "days"; $("#e-days").style.display = f.value === "days" ? "" : "none"; $("#e-nl").style.display = f.value === "week" || f.value === "month" ? "" : "none"; }
-function open(k, x) { stopT(); dlg = [k, x]; const e = $("#dlg"); e.innerHTML = `<div class="pad">${DLG[k](x)}</div>`; if (!e.open) e.showModal(); e.scrollTop = 0; freqUI(); LF.kindUI(); }
+function open(k, x) { stopT(); dlg = [k, x]; const e = $("#dlg"); e.innerHTML = `<div class="pad">${DLG[k](x)}</div>`; if (!e.open) e.showModal(); e.scrollTop = 0; freqUI(); LF.kindUI(); TV.ui(); }
 function close() { dlg = null; $("#dlg").close(); }
-function redraw() { if (!dlg) return; const e = $("#dlg"), y = e.scrollTop; e.innerHTML = `<div class="pad">${DLG[dlg[0]](dlg[1])}</div>`; e.scrollTop = y; LF.kindUI(); }
+function redraw() { if (!dlg) return; const e = $("#dlg"), y = e.scrollTop; e.innerHTML = `<div class="pad">${DLG[dlg[0]](dlg[1])}</div>`; e.scrollTop = y; LF.kindUI(); TV.ui(); }
 $("#dlg").addEventListener("close", () => { dlg = null; stopT(); });
 const err = t => { $("#dlg .err").textContent = t; };
 const nval = id => { const s = $(id).value.trim().replace(",", "."); return s === "" ? null : Number(s); };
@@ -331,7 +331,7 @@ const SUB = {
     const h = cur().find(x => x.cat === "Training" && /workout|gym|lift|train/i.test(x.name)), v = { wo: { name, ex } }; if (h && E.live(h, d)) v.h = { [h.id]: 1 };
     setDay(d, v); close(); toast(h ? `Saved, and ${h.name} is ticked` : "Workout saved");
   },
-  frestore() { let b; try { b = JSON.parse($("#rs-t").value); } catch { return err("That isn't a full backup. Copy it again and paste all of it."); } const e = b?.app === "habit-tracker" && b.docs && typeof b.docs === "object" ? Object.entries(b.docs).filter(([k, v]) => /^(settings|food|games|h-[\w-]+|g-[\w-]+|[mj]-\d{4}-\d{2}|w-\d{4}-\d{2}-\d{2})$/.test(k) && v && typeof v === "object") : []; if (!e.length) return err("That isn't a backup from this app."); Store.push(...e.map(([k, v]) => [/^(h-|g-|w-|food|games)/.test(k) ? "set" : "merge", k, v])); close(); toast("Backup restored"); }
+  frestore() { let b; try { b = JSON.parse($("#rs-t").value); } catch { return err("That isn't a full backup. Copy it again and paste all of it."); } const e = b?.app === "habit-tracker" && b.docs && typeof b.docs === "object" ? Object.entries(b.docs).filter(([k, v]) => /^(settings|food|games|todo|h-[\w-]+|g-[\w-]+|[mj]-\d{4}-\d{2}|w-\d{4}-\d{2}-\d{2})$/.test(k) && v && typeof v === "object") : []; if (!e.length) return err("That isn't a backup from this app."); Store.push(...e.map(([k, v]) => [/^(h-|g-|w-|food|games)/.test(k) ? "set" : "merge", k, v])); close(); toast("Backup restored"); }
 };
 const csv = () => { const q = v => { let s = String(v ?? ""); if (/^[=+\-@]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }, days = allDays(), a = days[0]?.[0] || T, r = [["Date", ...H.map(h => h.name), `Weight (${unit()})`, "Waist", "Workout", "Day rating", "Win", "In the way", "One thing for the next day", "Journal"]]; for (let d = a; d <= T; d = E.add(d, 1)) { const x = rec(d), j = LF.J(d) || {}; r.push([d, ...H.map(h => (!E.live(h, d) ? "" : x.h?.[h.id] === 1 ? 1 : x.h?.[h.id] === "s" ? "skip" : E.isDaily(E.sched(h, d)) && !E.dueOn(h, d) ? "" : 0)), x.w, x.waist, x.wo?.name, j.r, j.win, j.hard, j.tom, j.t]); } return r.map(l => l.map(q).join(",")).join("\r\n"); };
 const copy = async (t, m) => { try { await navigator.clipboard.writeText(t); toast(m); } catch { toast("Copying was blocked. Try again."); } };
@@ -365,7 +365,8 @@ const ACT = {
 MU = Meals({ $, esc, ic, I, TICK, nice, E, head, open, close, redraw, toast, copy, setDay, weights, paint: () => paint(), get T() { return T; }, get H() { return H; }, log });
 XT = Extras({ esc, head, E, get S() { return S; } });
 LF = Life({ $, $$, esc, ic, TICK, nice, E, head, open, close, toast, sure, uid, rec, log, paused, allDays, weights, unit, cur, U, CAT, revDue, meal: d => MU.sum(d), paint: () => paint(), get T() { return T; }, get H() { return H; }, get S() { return S; } });
-Object.assign(DLG, MU.dlg, LF.dlg, XT.dlg); Object.assign(ACT, MU.act, LF.act, XT.act, { pseg(b) { pv = b.dataset.v; paint(); scrollTo(0, 0); } }); Object.assign(SUB, MU.sub, LF.sub);
+TV = Todo({ $, $$, esc, ic, I, TICK, nice, E, head, open, close, redraw, toast, sure, uid, plural, paint: () => paint(), get T() { return T; } });
+Object.assign(DLG, MU.dlg, LF.dlg, XT.dlg, TV.dlg); Object.assign(ACT, MU.act, LF.act, XT.act, TV.act, { pseg(b) { pv = b.dataset.v; paint(); scrollTo(0, 0); } }); Object.assign(SUB, MU.sub, LF.sub, TV.sub);
 document.addEventListener("click", e => { if (e.target.id === "dlg") return close(); const b = e.target.closest("[data-a]"); if (b && !b.disabled && b.tagName !== "SELECT") ACT[b.dataset.a]?.(b); });
 document.addEventListener("submit", e => { e.preventDefault(); SUB[e.target.id]?.(e.target); });
 document.addEventListener("change", e => { if (e.target.id === "e-freq") freqUI(); if (e.target.id === "g-kind") LF.kindUI(); if (e.target.id === "g-start") e.target.dataset.auto = "0"; if (e.target.id === "unit") Store.push(["merge", "settings", { unit: e.target.value }]); });
@@ -384,16 +385,17 @@ function paint() {
   if (m === "wait" || (empty && (m === "slow" || m === "lost"))) return;
   look();
   if (empty) { $("#nav").hidden = true; if (!$("#start")) el.innerHTML = vStart(); return done(); }
-  $("#nav").hidden = false; $("#nav div").innerHTML = TABS.map(([k, l, p]) => `<button data-a="tab" data-t="${k}" ${k === tab ? 'aria-current="page"' : ""}><span>${ic(p)}</span>${l}</button>`).join("");
+  $("#nav").hidden = false; const due = TV.count().n;
+  $("#nav div").innerHTML = TABS.map(([k, l, p]) => `<button data-a="tab" data-t="${k}" ${k === tab ? 'aria-current="page"' : ""}><span>${ic(p)}${k === "todo" && due ? `<i class="bdg" aria-label="${due} due">${due > 9 ? "9+" : due}</i>` : ""}</span>${l}</button>`).join("");
   const key = tab + pv + ym, g = $("#mg"), sx = g && lastKey === key ? g.scrollLeft : null, foc = document.activeElement?.closest?.("#app [data-a]"), fk = foc && { ...foc.dataset };
-  el.innerHTML = { today: vToday, meals: MU.tab, journal: LF.journal, goals: LF.goals, progress: vProgress, habits: vHabits }[tab]();
+  el.innerHTML = { today: vToday, todo: TV.tab, meals: MU.tab, journal: LF.journal, goals: LF.goals, progress: vProgress, habits: vHabits }[tab]();
   if (tab === "progress" && $("#mg")) $("#mg").scrollLeft = sx ?? Math.max(0, ($("#mg [data-wk0]")?.offsetLeft || 0) - $("#mg .n").offsetWidth);
   if (fk) $$("#app [data-a]").find(b => Object.keys(fk).every(k => b.dataset[k] === fk[k]))?.focus({ preventScroll: true });
   lastKey = key; if (tab === "progress" && pv === "body") chart(); done();
 }
 /* After an update of the page, put back the view and any half-typed form. */
 const hot = window.claude?.hot; let kept = {};
-function done() { if (ready) return; ready = true; if (kept.dlg && DLG[kept.dlg[0]] && !(kept.dlg[1] && ["hist", "hday", "edit", "guide"].includes(kept.dlg[0]) && !H.some(h => h.id === kept.dlg[1])) && !(["gnext", "gnum"].includes(kept.dlg[0]) && !Store.docs["g-" + kept.dlg[1]])) { open(...kept.dlg); for (let i = $$(".ex").length; i < (kept.ex || 0); i++) ACT.addx(); } for (const [i, v] of kept.vals || []) { const e = document.getElementById(i); if (e) typeof v === "boolean" ? (e.checked = v) : (e.value = v); } freqUI(); LF.kindUI(); }
+function done() { if (ready) return; ready = true; if (kept.dlg && /^td/.test(kept.dlg[0])) kept.dlg = null; if (kept.dlg && DLG[kept.dlg[0]] && !(kept.dlg[1] && ["hist", "hday", "edit", "guide"].includes(kept.dlg[0]) && !H.some(h => h.id === kept.dlg[1])) && !(["gnext", "gnum"].includes(kept.dlg[0]) && !Store.docs["g-" + kept.dlg[1]])) { open(...kept.dlg); for (let i = $$(".ex").length; i < (kept.ex || 0); i++) ACT.addx(); } for (const [i, v] of kept.vals || []) { const e = document.getElementById(i); if (e) typeof v === "boolean" ? (e.checked = v) : (e.value = v); } freqUI(); LF.kindUI(); TV.ui(); }
 hot?.snapshot?.(() => ({ tab, pv, mu: MU.state, day, ym, yr, dlg, ex: $$(".ex").length, vals: $$("#dlg input,#dlg textarea,#dlg select,#start input,#start select").filter(e => e.id).map(e => [e.id, e.type === "checkbox" ? e.checked : e.value]) }));
 const boot = d => { kept = d || {}; if (kept.tab) { ({ tab, day, ym, yr } = kept); if (["month", "year", "body"].includes(tab)) { pv = tab; tab = "progress"; } else if (["year", "body"].includes(kept.pv)) pv = kept.pv; if (!TABS.some(t => t[0] === tab)) tab = "today"; MU.state = kept.mu; } Store.start(paint); (window.claude?.use ? claude.use("downloads") : Promise.resolve(window.hubFiles)).then(x => { downloads = x || null; if (tab === "habits" && ready) paint(); }).catch(() => {}); };
 hot?.ready ? hot.ready(boot) : boot(hot?.data);
