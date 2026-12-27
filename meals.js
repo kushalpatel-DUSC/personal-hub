@@ -5,7 +5,7 @@ const Meals = c => {
   const { $, esc, ic, I, TICK, nice, E, head, open, close, toast, copy } = c, D = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   const clone = o => JSON.parse(JSON.stringify(o)), fi = K.fmtInt, num = (id, lo, hi) => Math.min(hi, Math.max(lo, +$(id).value || 0));
   const SLOT = { b: "Breakfast", l: "Lunch", d: "Dinner", s: "Snack" }, SI = { b: "glass", l: "bag", d: "pot", s: "leaf" }, GROUP = { am: ["b"], day: ["l", "s"], pm: ["d"] };
-  let mv = "week", mw = null, mf = "d", pall = false, sn = 1, dk = "", sk = "", Sv = null;
+  let mv = "week", mw = null, mf = "d", pall = false, sn = 1, dk = "", sk = "", Sv = null, early = false;
 
   /* ----- reading ----- */
   const on = () => !!Store.docs.food;
@@ -55,6 +55,13 @@ const Meals = c => {
     toast((n > 1 ? `Filled ${n} days` : "Filled") + ". Swap or remove anything you don't want.", () => Store.push(["set", "w-" + mon, { ...was, days: was.days || {}, seed }]));
   }
 
+  // The week the Meals tab opens on. From Friday on that is the coming week, because this one is nearly over.
+  const planWeek = () => E.add(E.monday(c.T), E.dow(c.T) >= 4 ? 7 : 0);
+  // "Copy the week before": the same weekday's picks, into slots that are still empty, from today on. Nothing is overwritten.
+  const offer = it => !!it && (it.id === "home" || it.id === "own" || (!!K.MEALS[it.id] && !K.MEALS[it.id].off));
+  const fresh = it => { const o = clone(it); delete o.done; return o; };
+  const carry = d => { const src = planOf(E.add(d, -7)), p = clone(planOf(d)); let n = 0; for (const k of ["b", "l", "d"]) if (!p[k] && offer(src[k])) { p[k] = fresh(src[k]); n++; } if (!p.sn.length) { const l = src.sn.filter(offer).map(fresh); if (l.length) { p.sn = l; n++; } } return n ? p : null; };
+
   /* ----- Today ----- */
   const bar = (v, plan, max) => `<i class="bar" style="--w:${Math.min(100, v / max * 100).toFixed(1)}%;--p:${Math.min(100, plan / max * 100).toFixed(1)}%"></i>`;
   function fuel(d) {
@@ -92,21 +99,23 @@ const Meals = c => {
 
   /* ----- Meals tab ----- */
   function tab() {
-    mw ||= E.monday(c.T);
+    mw ||= planWeek();
     if (!on()) return `<header class="hero"><h1>Meals</h1><p class="sub">Plan a week of meals around calorie and protein targets, with recipes and a grocery list.</p></header><div class="sheet"><div class="sec"><h2>Set your numbers first</h2><p class="mut" style="margin-top:6px">Your age, height, weight and goal set the targets the plan is built around.</p><button class="btn" style="margin-top:14px" data-a="open" data-k="msetup">Set my numbers</button></div></div>`;
-    const S0 = S(), T = K.targetsOf(S0), dates = week(mw), now = E.monday(c.T);
+    const S0 = S(), T = K.targetsOf(S0), wd = week(mw), now = E.monday(c.T), dates = mw === now && !early ? wd.filter(d => d >= c.T) : wd, to = `${nice(mw).slice(5)} to ${nice(E.add(mw, 6)).slice(5)}`;
     const seg = `<div class="seg" role="group" aria-label="Meals section">${[["week", "Week"], ["recipes", "Recipes"], ["shop", "Groceries"]].map(([k, l]) => `<button data-a="mseg" data-v="${k}" aria-pressed="${mv === k}">${l}</button>`).join("")}</div>`;
-    const nav = mv === "recipes" ? "" : `<div class="wknav"><button class="ico" data-a="mwk" data-n="-7" aria-label="Previous week">${I.l}</button><span>${mw === now ? "This week" : mw === E.add(now, 7) ? "Next week" : "Week of " + nice(mw).slice(5)}</span><button class="ico" data-a="mwk" data-n="7" aria-label="Next week" ${mw >= E.add(now, 28) ? "disabled" : ""}>${I.r}</button></div>`;
-    const hero = `<header class="hero"><h1>Meals</h1><p class="sub">${T.train === T.rest ? `${fi(T.avg)} cal a day` : `Training days ${fi(T.train)} cal, rest days ${fi(T.rest)} cal`}, ${T.protein} g protein.</p>${seg}${nav}</header>`;
+    const nav = mv === "recipes" ? "" : `<div class="wknav"><button class="ico" data-a="mwk" data-n="-7" aria-label="Previous week">${I.l}</button><span>${mw === now ? "This week · " : mw === E.add(now, 7) ? "Next week · " : mw === E.add(now, -7) ? "Last week · " : ""}${to}</span><button class="ico" data-a="mwk" data-n="7" aria-label="Next week" ${mw >= E.add(now, 28) ? "disabled" : ""}>${I.r}</button></div>`;
+    const hero = `<header class="hero"><h1>Meals</h1><p class="sub">${T.train === T.rest ? `${fi(T.avg)} cal a day` : `Training days ${fi(T.train)} cal, rest days ${fi(T.rest)} cal`}, ${T.protein} g protein.</p>${seg}${nav}${mv !== "recipes" && mw !== now ? `<p class="wkb"><button class="lnk sm" data-a="mwk0">Go to this week</button></p>` : ""}</header>`;
     let body = "";
     if (mv === "week") {
       const bs = K.lunchBatches(dates, planOf).filter(b => b.days.length > 1 && K.MEALS[b.id]);
       const line = (d, r) => `<button class="li pk" data-a="open" data-k="meal" data-x="${d}|${r.slot}|${r.idx}"><span class="sl">${SLOT[r.slot]}</span><span class="g">${esc(r.info.name)}</span><span class="mut sm">${fi(r.info.k)}</span></button>`;
       const pick = (d, k) => `<button class="li pk" data-a="open" data-k="mpick" data-x="${d}|${k}|0"><span class="sl">${SLOT[k]}</span><span class="g mut">Choose</span><span class="mut sm">+</span></button>`;
-      body = `<div class="pad row" style="padding-top:8px;padding-bottom:10px"><p class="sm mut g">You choose each meal. Tap a slot to pick one.</p>${dates.some(d => d >= c.T && roomy(d)) ? `<button class="btn q" data-a="mfillw">Fill the rest for me</button>` : ""}</div>` +
+      const todo = wd.filter(d => d >= c.T), canFill = todo.some(roomy), canCopy = todo.some(d => carry(d));
+      body = `<div class="pad" style="padding-top:8px;padding-bottom:10px"><p class="sm mut">You choose each meal. Tap a slot to pick one.</p>${canFill || canCopy ? `<div class="madd wka">${canFill ? `<button class="btn q" data-a="mfillw">Fill the rest for me</button>` : ""}${canCopy ? `<button class="btn q" data-a="mcarry">Copy the week before</button>` : ""}</div>` : ""}</div>` +
+        (mw === now && wd[0] < c.T ? `<p class="pad" style="padding-top:0;padding-bottom:8px"><button class="lnk sm" data-a="mearly">${early ? "Hide earlier days" : "Show earlier days this week"}</button></p>` : "") +
         (bs.length ? `<div class="note"><b>Lunch prep</b><ul class="jobs">${bs.map(b => `<li>Cook ${b.days.length} lunches of ${esc(K.MEALS[b.id].name.toLowerCase())} for ${span(b.days)}.</li>`).join("")}</ul></div>` : "") + dates.map(d => {
         const v = view(d), rs = K.planRows(v.plan, S0);
-        return `<div class="sec md"><div class="row"><div class="g"><h3>${nice(d)}${d === c.T ? " · today" : ""}</h3><p class="sm mut">${fi(v.tot.k)} of ${fi(v.target)} cal · ${v.tot.p} g protein</p></div><span class="pill ${v.status.key}">${v.status.text}</span></div>
+        return `<div class="sec md" data-d="${d}"><div class="row"><div class="g"><h3>${nice(d)}${d === c.T ? " · today" : ""}</h3><p class="sm mut">${fi(v.tot.k)} of ${fi(v.target)} cal · ${v.tot.p} g protein</p></div><span class="pill ${v.status.key}">${v.status.text}</span></div>
         ${["b", "l", "d"].map(k => { const r = rs.find(r => r.slot === k); return r ? line(d, r) : pick(d, k); }).join("")}${rs.filter(r => r.slot === "s").map(r => line(d, r)).join("")}
         <div class="chips"><button class="chip" data-a="mtrain" data-d="${d}" data-v="${v.training ? 0 : 1}" aria-pressed="${v.training}">Training day</button><button class="chip" data-a="open" data-k="mpick" data-x="${d}|s|-1">Add a snack</button></div></div>`;
       }).join("") + `<p class="pad sm mut" style="padding-top:8px">Tap any meal for its recipe, to swap it or to remove it. Filling in only touches what is still empty, from today on.</p>`;
@@ -114,7 +123,7 @@ const Meals = c => {
       body = `<div style="padding:6px 14px 12px"><div class="seg" role="group" aria-label="Kind of meal">${Object.entries(SLOT).map(([k, l]) => `<button data-a="mfilt" data-v="${k}" aria-pressed="${mf === k}">${l}${k === "s" ? "s" : ""}</button>`).join("")}</div></div>` +
         favs(K.mealsOf(mf)).map(m => `<div class="hb ml"><button class="t" data-a="open" data-k="recipe" data-x="${m.id}"><span class="chk">${ic(ICONS[SI[m.type]])}</span><span><span class="nm">${esc(m.name)}</span><span class="sm mut">${esc(meta(m))}</span></span></button><span class="kp" style="padding:0 14px 0 6px;align-self:center"><b>${m.k}</b> cal<br>${m.p} g</span></div>`).join("");
     } else {
-      const gl = K.groceryList(dates, planOf, S0), chk = wk(mw).chk || {}, all = gl.groups.flatMap(g => g.rows), left = all.filter(r => !chk[r.key]).length;
+      const gl = K.groceryList(wd, planOf, S0), chk = wk(mw).chk || {}, all = gl.groups.flatMap(g => g.rows), left = all.filter(r => !chk[r.key]).length;
       const gr = (r, pantry) => `<button class="gr" data-a="mshop" data-k="${r.key}" role="checkbox" aria-checked="${!!chk[r.key]}"><span class="bx">${TICK}</span><span class="g"><b>${esc(r.name)}</b>${r.note ? `<small class="${r.flag ? "fl" : ""}">${esc(r.note)}</small>` : ""}</span><span class="kp">${pantry ? "" : `<b>${esc(r.buy)}</b>`}<small>${pantry ? "uses " : "need "}${esc(r.need)}</small></span></button>`;
       body = `<div class="pad" style="padding-top:8px;padding-bottom:4px"><div class="row"><h2 class="g">${left} to buy</h2><button class="btn q" data-a="mcopy">Copy list</button></div><p class="sm mut" style="margin-top:6px">Built from the meals picked for this week, lunch prep included. Cook-night dinners count for ${S0.people}${S0.kidWeekend ? ", weekend family breakfasts for " + S0.brunch : ""}.</p></div>` +
         gl.groups.map(g => `<div class="grp">${esc(g.sec)}</div>` + g.rows.map(r => gr(r)).join("")).join("") + (gl.pantry.length ? `<div class="grp">Pantry staples, check you have them</div>` + gl.pantry.map(r => gr(r, 1)).join("") : "") +
@@ -209,6 +218,13 @@ const Meals = c => {
     mtrain(b) { const d = b.dataset.d, v = b.dataset.v === "1"; editDay(d, x => { x.tr = v; }); toast(`${nice(d)} is now a ${v ? "training" : "rest"} day`); },
     mfit(b) { const d = b.dataset.d, was = planOf(d).sn.length, n = fit(d, clone(planOf(d)), trOf(d)).sn.length - was; if (!n) return toast("No snack fits the gap. Add one yourself below."); withPlan(d, p => fit(d, p, trOf(d))); toast((n > 1 ? n + " snacks added" : "Snack added") + ". Swap or remove any you don't want."); },
     mfill(b) { fill([b.dataset.d]); }, mfillw() { fill(week(mw)); },
+    mcarry() {
+      const m = mw, was = clone(wk(m)), out = {}; for (const d of week(m)) if (d >= c.T) { const p = carry(d); if (p) out[d] = p; }
+      const n = Object.keys(out).length; if (!n) return toast("Nothing to copy from the week before");
+      saveWeek(m, w => { for (const d in out) (w.days[d] ||= {}).plan = out[d]; });
+      toast(`Copied ${n > 1 ? n + " days" : "1 day"} from the week before`, () => Store.push(["set", "w-" + m, { ...was, days: was.days || {} }]));
+    },
+    mwk0() { mw = E.monday(c.T); early = false; c.paint(); }, mearly() { early = !early; c.paint(); },
     msize(b) { const { d, slot, i } = at(b.dataset.x); withPlan(d, p => { const it = itemAt(p, slot, i); if (it) it.s = +b.dataset.v; }); c.redraw(); },
     mhome(b) { const { d } = at(b.dataset.x); withPlan(d, p => { p.d = { id: "home", lvl: b.dataset.v, ...(p.d?.done ? { done: true } : {}) }; }); c.redraw(); },
     mrm(b) { const { d, slot, i } = at(b.dataset.x), mon = E.monday(d), was = clone(wk(mon)); if (!itemAt(planOf(d), slot, i)) return close(); withPlan(d, p => { if (slot === "s") p.sn.splice(i, 1); else delete p[slot]; }); close(); toast(slot === "s" ? "Snack removed" : SLOT[slot] + " removed", () => Store.push(["set", "w-" + mon, was])); },
@@ -244,5 +260,5 @@ const Meals = c => {
       close(); toast(was ? "Meal numbers saved" : "Meal planning is on. Pick your meals in the Meals tab.");
     }
   };
-  return { on, fuel, rows, adds, prep, tab, setupCard, dlg, act, sub, sum(d) { if (!on()) return null; const v = view(d); return { k: v.tot.ek, target: v.target }; }, home() { mw = E.monday(c.T); }, get state() { return { mv, mw, mf }; }, set state(s) { if (s) { if (["week", "recipes", "shop"].includes(s.mv)) mv = s.mv; if (/^\d{4}-\d\d-\d\d$/.test(s.mw || "")) mw = s.mw; if (SLOT[s.mf]) mf = s.mf; } } };
+  return { on, fuel, rows, adds, prep, tab, setupCard, dlg, act, sub, sum(d) { if (!on()) return null; const v = view(d); return { k: v.tot.ek, target: v.target }; }, home() { mw = planWeek(); early = false; }, get state() { return { mv, mw, mf }; }, set state(s) { if (s) { if (["week", "recipes", "shop"].includes(s.mv)) mv = s.mv; if (/^\d{4}-\d\d-\d\d$/.test(s.mw || "")) mw = s.mw; if (SLOT[s.mf]) mf = s.mf; } } };
 };

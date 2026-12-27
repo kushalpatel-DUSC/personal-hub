@@ -45,7 +45,7 @@ main{max-width:720px;margin:auto}
 .ring .pg{stroke-linecap:round;stroke-dashoffset:var(--to);animation:ring .7s ease both}
 @keyframes ring{from{stroke-dashoffset:var(--from)}}
 .ring b{font:650 31px/1 var(--dsp);font-variant-numeric:tabular-nums}.ring small{font-size:17px;color:var(--mut);margin-left:1px}
-.wknav{display:flex;align-items:center;margin:14px -10px 2px}.wknav span{flex:1;text-align:center;color:var(--mut)}
+.wknav{display:flex;align-items:center;margin:14px -10px 2px}.wkb{text-align:center;margin-top:2px}.pad .madd.wka{margin:10px 0 0}.madd.wka .btn{flex:1 1 auto}.wknav span{flex:1;text-align:center;color:var(--mut)}
 .wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
 .wk button{display:grid;justify-items:center;gap:5px;padding:8px 0 9px;border-radius:16px;font-size:13px;font-weight:600;color:var(--mut)}
 .wk .d{position:relative;width:36px;height:36px;display:grid;place-items:center;font:600 15px/1 var(--dsp);color:var(--ink)}
