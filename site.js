@@ -21,7 +21,7 @@
   };
 
   // The browser's top bar follows the light or dark look.
-  const bar = document.querySelector('meta[name="theme-color"]'), tint = () => bar && (bar.content = document.documentElement.dataset.theme === "light" ? "#f3f5fa" : "#05070d");
+  const bar = document.querySelector('meta[name="theme-color"]'), tint = () => bar && (bar.content = document.documentElement.dataset.theme === "light" ? "#f3f5fa" : "#1b1f26");
   tint(); new MutationObserver(tint).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
