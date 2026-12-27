@@ -6,7 +6,8 @@
      a repeat:  rep { k: "w", n: every n weeks, days: [0 Monday .. 6 Sunday] } or { k: "m", n: every n months, on the day of the month in from },
                 from (the first day it can fall on), last (latest occurrence dealt with),
                 log (occurrences ticked), at (day of the latest tick), pl (last before that tick, so it can be undone),
-                exp: 1 when it only makes sense on the day, such as putting the trash out.
+                exp: 1 when it only makes sense on the day, such as putting the trash out,
+                hol: 1 when it follows the pickup calendar (see "Pickup days" below), 0 when it does not.
    A repeat follows its schedule, not the day it was ticked: a Saturday job done late on Tuesday is due again on Saturday. */
 const TD = (() => {
   const p2 = n => String(n).padStart(2, "0"), DN = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -16,12 +17,15 @@ const TD = (() => {
   // "Every 2 weeks" counts from the week of the first day the to-do falls on, so one written on Sunday for Wednesdays starts this coming Wednesday.
   const anc = new WeakMap();
   const week0 = it => { let a = anc.get(it); if (a === undefined) { let x = it.from; for (let i = 0; i < 7 && !it.rep.days.includes(E.dow(x)); i++) x = E.add(x, 1); anc.set(it, a = E.num(E.monday(x))); } return a; };
-  const isOcc = (it, d) => {
+  const sched = (it, d) => {
     if (d < it.from) return false; const r = it.rep;
     if (r.k === "w") return r.days.includes(E.dow(d)) && (r.n === 1 || ((E.num(E.monday(d)) - week0(it)) / 7) % r.n === 0);
     return (mi(d) - mi(it.from)) % r.n === 0 && d === inMonth(it, mi(d));
   };
-  const span = it => (it.rep.k === "w" ? it.rep.n * 7 : it.rep.n * 31) + 7;
+  // A day can be called off or added from outside the schedule, such as a holiday with no pickup. hook.cal(it, d) answers -1 (off), 1 (added) or 0.
+  const hook = { cal: () => 0 };
+  const isOcc = (it, d) => { const c = hook.cal(it, d); return c < 0 ? false : c > 0 ? d >= it.from : sched(it, d); };
+  const span = it => (it.rep.k === "w" ? it.rep.n * 7 : it.rep.n * 31) + 28;
   const nextOn = (it, d) => { let x = d < it.from ? it.from : d; for (let i = span(it); i-- >= 0; x = E.add(x, 1)) if (isOcc(it, x)) return x; return null; };
   const prevOn = (it, d) => { let x = d; for (let i = span(it); i-- >= 0 && x >= it.from; x = E.add(x, -1)) if (isOcc(it, x)) return x; return null; };
 
@@ -49,7 +53,7 @@ const TD = (() => {
   // Starter chores. Weekly jobs are spread over the week and the every-other-week jobs are split between the two weeks.
   // The "out tonight" ones fall on the evening before a pickup and drop off if the evening passes.
   const starter = now => {
-    const b = E.add(E.monday(now), 7), j = (id, t, days, x = {}) => ({ id, l: x.exp ? "trash" : "clean", t, n: x.note || "", rep: { k: "w", n: x.n || 1, days }, from: x.b ? b : now, last: null, log: [], exp: x.exp ? 1 : 0 });
+    const b = E.add(E.monday(now), 7), j = (id, t, days, x = {}) => ({ id, l: x.exp ? "trash" : "clean", t, n: x.note || "", rep: { k: "w", n: x.n || 1, days }, from: x.b ? b : now, last: null, log: [], exp: x.exp ? 1 : 0, hol: x.exp ? 1 : 0 });
     return [
       j("s1", "Garbage out tonight", [0, 3], { exp: 1, note: "After 8 PM. Bulk items and yard waste on Monday nights only." }),
       j("s2", "Paper and cardboard out tonight", [1], { exp: 1, note: "After 8 PM." }),
@@ -65,7 +69,7 @@ const TD = (() => {
   };
   // First projects for the Home list, each with a small first step.
   const projects = () => [["p1", "Organize the basement", "First step: take 15 minutes to sort one corner into keep, donate and trash."], ["p2", "Donate items", "First step: fill one bag with clothes."], ["p3", "Start composting", "First step: pick up a kitchen pail."]].map(([id, t, n]) => ({ id, l: "home", t, n, due: null, done: null }));
-  return { ok, isOcc, nextOn, prevOn, state, tick, untick, skip, says, START, starter, projects };
+  return { ok, sched, hook, and, isOcc, nextOn, prevOn, state, tick, untick, skip, says, START, starter, projects };
 })();
 if (typeof module !== "undefined") module.exports = TD;
 
@@ -84,16 +88,16 @@ const Todo = c => {
   /* ---------- Reading and saving ---------- */
   const raw = () => Store.docs.todo;
   const doc = () => {
-    const d = raw(); if (memo[0] === d && memo[1] === c.T && memo[2]) return memo[2];
+    const d = raw(), pk = Store.docs.pickup; if (memo[0] === d && memo[1] === c.T && memo[3] === pk && memo[2]) return memo[2];
     let lists = Object.entries(d?.lists && typeof d.lists === "object" ? d.lists : {}).filter(([, l]) => l && l.name).map(([id, l]) => ({ id, name: String(l.name), c: +l.c || 0, o: +l.o || 0 })).sort((a, b) => a.o - b.o);
     if (!lists.length) lists = TD.START;
     const ids = new Set(lists.map(l => l.id));
     const items = Object.entries(d?.items && typeof d.items === "object" ? d.items : {}).filter(([, i]) => i && typeof i.t === "string" && i.t).map(([id, i]) => ({ ...i, id, l: ids.has(i.l) ? i.l : lists[0].id, rep: TD.ok(i) ? i.rep : null, due: isDate(i.due) ? i.due : null, done: isDate(i.done) ? i.done : null }));
-    memo = [d, c.T, { lists, items }]; return memo[2];
+    memo = [d, c.T, { lists, items }, pk]; return memo[2];
   };
   const goals = () => Object.entries(Store.docs).filter(([k, v]) => k.startsWith("g-") && v && v.name && isDate(v.by) && !v.done).map(([, v]) => v);
   // Every field is written, with null for the ones that do not apply, so that a to-do can change from one-off to repeating and back.
-  const flat = it => ({ l: it.l, t: it.t, n: it.n || null, due: it.rep ? null : it.due || null, done: it.rep ? null : it.done || null, rep: it.rep ? { k: it.rep.k, n: it.rep.n, days: it.rep.k === "w" ? it.rep.days : null } : null, from: it.rep ? it.from : null, last: it.rep ? it.last || null : null, log: it.rep ? it.log || [] : null, at: it.rep ? it.at || null : null, pl: it.rep ? it.pl || null : null, exp: it.rep && it.exp ? 1 : null });
+  const flat = it => ({ l: it.l, t: it.t, n: it.n || null, due: it.rep ? null : it.due || null, done: it.rep ? null : it.done || null, rep: it.rep ? { k: it.rep.k, n: it.rep.n, days: it.rep.k === "w" ? it.rep.days : null } : null, from: it.rep ? it.from : null, last: it.rep ? it.last || null : null, log: it.rep ? it.log || [] : null, at: it.rep ? it.at || null : null, pl: it.rep ? it.pl || null : null, exp: it.rep && it.exp ? 1 : null, hol: it.rep ? it.hol ?? null : null });
   const listMap = ls => Object.fromEntries(ls.map(l => [l.id, { name: l.name, c: l.c, o: l.o }]));
   const VER = 2;   // v in the saved document: 2 once the chores and trash nights have lists of their own
   const put = (items, lists) => { const ls = { ...(raw()?.lists ? {} : listMap(doc().lists)), ...lists }, o = { seeded: 1 }; if (!raw()) o.v = VER; if (Object.keys(ls).length) o.lists = ls; if (Object.keys(items).length) o.items = items; Store.push(["merge", "todo", o]); };
@@ -129,6 +133,22 @@ const Todo = c => {
     setTimeout(() => Store.push(["set", "todo", { lists: Object.fromEntries(Object.entries(d.lists || {}).filter(([, l]) => l)), items: Object.fromEntries(keepI), seeded: 1, v: d.v || null }]), 0);
   };
 
+  /* ---------- Pickup days ---------- */
+  // "pickup" is a small saved document of dates, refreshed from outside the app: off { date: "all" or [kinds] } for days with no pickup,
+  // add { date: [kinds] } for extra ones, asOf the day it was last checked. A to-do that follows it belongs to the evening before a pickup,
+  // so it looks at the next day. The starter trash nights follow it unless that is switched off.
+  const KIND = { s1: "garbage", s2: "paper", s3: "cans" };
+  const follows = it => !!it.rep && (it.hol === 1 || (it.hol == null && it.id in KIND));
+  const hit = (v, it) => v === "all" || (Array.isArray(v) && v.includes(KIND[it.id]));
+  TD.hook.cal = (it, d) => { const p = Store.docs.pickup; if (!p || !follows(it)) return 0; const n = E.add(d, 1); return hit(p.off?.[n], it) ? -1 : Array.isArray(p.add?.[n]) && hit(p.add[n], it) ? 1 : 0; };
+  const isOff = (it, d) => TD.sched(it, d) && TD.hook.cal(it, d) < 0;
+  // In words, for the weeks ahead: the days without a pickup that take one of these to-dos off the evening before.
+  const holNote = d => {
+    const p = Store.docs.pickup, its = d.items.filter(follows); if (!p || !its.length) return "";
+    const now = c.T, end = E.add(now, 42), days = Object.keys(p.off || {}).filter(x => isDate(x) && x > now && x <= end && its.some(it => isOff(it, E.add(x, -1)))).sort();
+    return `<p class="pad mut sm">Trash nights follow the holiday calendar${isDate(p.asOf) ? ", last checked " + rel(p.asOf) : ""}. ${days.length ? `No pickup on ${TD.and(days.map(nice))} because of a holiday, so nothing goes out the evening before.` : "No holiday changes in the next six weeks."} Pickup changes for other reasons, such as snow, are not in here.</p>`;
+  };
+
   /* ---------- What falls on a day ---------- */
   const tickedToday = it => (it.rep ? it.at : it.done) === c.T;
   let stc = new WeakMap();
@@ -143,13 +163,14 @@ const Todo = c => {
         continue;
       }
       const log = it.log || [];
+      if (x >= now && isOff(it, x)) { out.push({ it, k: "off" }); continue; }
       if (x === now) { const s = st(it); if (s.st === "due" || s.st === "late") out.push({ it, k: s.st, d: s.d }); else if (it.at === now || (TD.isOcc(it, now) && log.includes(now))) out.push({ it, k: "done" }); }
       else if (!TD.isOcc(it, x)) continue;
       else if (log.includes(x)) out.push({ it, k: "done" });
       else if (x > now) { if (!(it.last >= x)) out.push({ it, k: "plan" }); }
       else { const s = st(it); if (!(s.st === "late" && s.d === x)) out.push({ it, k: "missed" }); }
     }
-    const rank = { late: 0, due: 1, plan: 1, missed: 2, done: 3 };
+    const rank = { late: 0, due: 1, plan: 1, missed: 2, done: 3, off: 4 };
     out.sort((a, b) => rank[a.k] - rank[b.k] || a.it.t.localeCompare(b.it.t));
     return [...(gs || []).filter(g => g.by === x).map(g => ({ g, k: "goal" })), ...out];
   };
@@ -174,9 +195,9 @@ const Todo = c => {
   // The group on Today: what is due today or overdue, and what was ticked today.
   function today(day) {
     seed(); if (day !== c.T) return "";
-    const d = doc(), es = entries(c.T, d).filter(e => e.k !== "done" || tickedToday(e.it)), free = d.items.filter(i => !i.rep && !i.done && !i.due).length;
-    if (!es.length) return "";
-    return `<div class="grp">${ic(ICON)}To-do</div>` + es.map(e => row(e.it, d, { today: 1, list: 1 })).join("") + (free ? `<p class="tdm sm mut">${plural(free, "more to-do")} without a date. <button class="lnk" data-a="tab" data-t="todo">Open To-do</button></p>` : "");
+    const d = doc(), all = entries(c.T, d), es = all.filter(e => e.k !== "off" && (e.k !== "done" || tickedToday(e.it))), offs = all.filter(e => e.k === "off"), free = d.items.filter(i => !i.rep && !i.done && !i.due).length;
+    if (!es.length && !offs.length) return "";
+    return `<div class="grp">${ic(ICON)}To-do</div>` + es.map(e => row(e.it, d, { today: 1, list: 1 })).join("") + offs.map(e => `<p class="tdm sm mut">Holiday tomorrow, so no pickup. Skip "${esc(e.it.t)}" tonight.</p>`).join("") + (free ? `<p class="tdm sm mut">${plural(free, "more to-do")} without a date. <button class="lnk" data-a="tab" data-t="todo">Open To-do</button></p>` : "");
   }
 
   /* ---------- The tab ---------- */
@@ -188,11 +209,12 @@ const Todo = c => {
     };
     const gone = d.items.filter(i => !i.rep && i.done && i.done < now && i.done >= cut).sort((a, b) => (a.done < b.done ? 1 : -1));
     return d.lists.map(sect).join("") + (gone.length ? `<div class="grp tdh"><h2 class="g">Done this past week</h2><button class="lnk" data-a="tdold" aria-expanded="${old}">${old ? "Hide" : "Show " + gone.length}</button></div>` + (old ? gone.map(i => row(i, d, { list: 1 })).join("") : "") : "") +
-      `<div class="tdf"><button class="btn q" data-a="open" data-k="tdlists">Edit lists</button></div><p class="pad mut sm">Repeating to-dos come back on their days by themselves. This app can't send alerts, so anything with a hard deadline also belongs in the Reminders app on your iPhone.</p>`;
+      `<div class="tdf"><button class="btn q" data-a="open" data-k="tdlists">Edit lists</button></div>${holNote(d)}<p class="pad mut sm">Repeating to-dos come back on their days by themselves. This app can't send alerts, so anything with a hard deadline also belongs in the Reminders app on your iPhone.</p>`;
   }
   function entry(e, d, x) {
     if (e.k === "goal") return `<div class="ce"><span class="cm"><i class="gdm"></i></span><button class="cn" data-a="tab" data-t="goals"><span class="nm">${esc(e.g.name)}</span><span class="sm mut">Goal date</span></button></div>`;
-    const it = e.it, l = d.lists.find(y => y.id === it.l), live = x === c.T && (e.k !== "done" || tickedToday(it)), on = e.k === "done";
+    const it = e.it, l = d.lists.find(y => y.id === it.l), live = x === c.T && e.k !== "off" && (e.k !== "done" || tickedToday(it)), on = e.k === "done";
+    if (e.k === "off") return `<div class="ce off" style="--c:${col(l)}"><span class="cm"><span class="rg no"></span></span><button class="cn" data-a="open" data-k="tdedit" data-x="${it.id}"><span class="nm">${esc(it.t)}</span><span class="sm mut">${esc(l.name)} · off, no pickup the next day (holiday)</span></button></div>`;
     const bits = [l.name, e.k === "late" ? "overdue since " + rel(e.d) : e.k === "missed" ? "not ticked" : on && !live ? "done" : "", it.rep ? TD.says(it) : ""].filter(Boolean).join(" · ");
     const mark = `<span class="rg${on ? " on" : e.k === "missed" ? " no" : e.k === "plan" ? " pl" : ""}">${on ? TICK : ""}</span>`;
     return `<div class="ce${on ? " done" : ""}${e.k === "late" ? " late" : ""}" style="--c:${col(l)}">${live ? `<button class="cm" data-a="tdtog" data-id="${it.id}" role="checkbox" aria-checked="${on}" aria-label="${esc(it.t)}">${mark}</button>` : `<span class="cm">${mark}</span>`}<button class="cn" data-a="open" data-k="tdedit" data-x="${it.id}"><span class="nm">${esc(it.t)}</span><span class="sm mut">${esc(bits)}</span></button></div>`;
@@ -211,7 +233,7 @@ const Todo = c => {
     const s = sel && sel >= a && sel <= z ? sel : m === now.slice(0, 7) ? now : f;
     let cells = "";
     for (let x = a; x <= z; x = E.add(x, 1)) {
-      const es = entries(x, d, gs), dots = es.slice(0, es.length > 4 ? 3 : 4).map(e => (e.k === "goal" ? '<i class="gdm"></i>' : `<i class="${e.k === "done" ? "f" : e.k === "missed" ? "h" : ""}" style="--c:${col(d.lists.find(l => l.id === e.it.l))}"></i>`)).join("") + (es.length > 4 ? "<em>+</em>" : "");
+      const es = entries(x, d, gs).filter(e => e.k !== "off"), dots = es.slice(0, es.length > 4 ? 3 : 4).map(e => (e.k === "goal" ? '<i class="gdm"></i>' : `<i class="${e.k === "done" ? "f" : e.k === "missed" ? "h" : ""}" style="--c:${col(d.lists.find(l => l.id === e.it.l))}"></i>`)).join("") + (es.length > 4 ? "<em>+</em>" : "");
       cells += `<button class="cc${x.slice(0, 7) !== m ? " out" : ""}${x === now ? " now" : ""}${x === s ? " sel" : ""}" data-a="tdsel" data-d="${x}" aria-label="${nice(x)}, ${es.length ? plural(es.length, "item") : "nothing"}"${x === s ? ' aria-current="date"' : ""}><b>${+x.slice(8)}</b><span class="dots">${dots}</span></button>`;
     }
     return `<div class="cal">${D.map(n => `<span class="wd">${n}</span>`).join("")}${cells}</div>${key(d)}<p class="lg sm mut" style="margin-top:0">A faded dot is done. A ring was not ticked.</p>${dayBlock(s, d, gs)}`;
@@ -233,13 +255,13 @@ const Todo = c => {
     const v = $("#td-r").value, date = $("#td-d").value, now = c.T, it = { id: was?.id || uid(), l: $("#td-l").value, t: $("#td-t").value.trim().slice(0, 120), n: $("#td-n").value.trim().slice(0, 160) };
     if (!v) return { ...it, due: isDate(date) ? date : null, done: was && !was.rep ? was.done || null : null };
     const k = v[0], days = k === "w" ? $$("#td-wd input:checked").map(e => +e.value) : null, y = E.add(now, -1);
-    Object.assign(it, { rep: { k, n: +v.slice(1), days }, from: isDate(date) ? date : now, exp: $("#td-x").checked ? 1 : 0 });
+    Object.assign(it, { rep: { k, n: +v.slice(1), days }, from: isDate(date) ? date : now, exp: $("#td-x").checked ? 1 : 0, hol: $("#td-h").checked ? 1 : 0 });
     const same = was?.rep && was.from === it.from && JSON.stringify([was.rep.k, was.rep.n, was.rep.days || null]) === JSON.stringify([k, it.rep.n, days]);
     return Object.assign(it, same ? { last: was.last, log: was.log, at: was.at, pl: was.pl } : { last: was?.rep && was.last > y ? was.last : y, log: was?.rep ? was.log || [] : [], at: was?.rep ? was.at : null, pl: null });
   }
   function ui() {
     const r = $("#td-r"); if (!r) return; const v = r.value;
-    $("#td-wd").style.display = v[0] === "w" ? "" : "none"; $("#td-xw").style.display = v ? "" : "none"; $("#td-dl").textContent = v ? "Starting (optional)" : "Due date (optional)";
+    $("#td-wd").style.display = v[0] === "w" ? "" : "none"; $("#td-xw").style.display = $("#td-hw").style.display = v ? "" : "none"; $("#td-dl").textContent = v ? "Starting (optional)" : "Due date (optional)";
     const it = v ? draft(doc().items.find(i => i.id === $("#ftd").dataset.x)) : null, d = it && TD.ok(it) ? TD.state(it, c.T).d : null;
     $("#td-nx").textContent = d ? "Next: " + rel(d) + ", then " + TD.says(it) + "." : "";
   }
@@ -256,6 +278,7 @@ const Todo = c => {
       <div id="td-wd"><p class="tfl">On these days</p><div class="dys">${D.map((n, i) => `<label><input type="checkbox" value="${i}" ${days.includes(i) ? "checked" : ""}><span>${n}</span></label>`).join("")}</div></div>
       <label><span id="td-dl">Due date (optional)</span><input type="date" id="td-d" value="${date}"></label>
       <label class="pick" id="td-xw"><input type="checkbox" id="td-x" ${it?.exp ? "checked" : ""}><span><b>Only on the day</b>Drop it if the day passes without a tick. Good for putting the trash out.</span></label>
+      <label class="pick" id="td-hw"><input type="checkbox" id="td-h" ${it && follows(it) ? "checked" : ""}><span><b>Skip before a holiday</b>For trash nights: leave it out when there is no pickup the next day.</span></label>
       <label>Note (optional)<input id="td-n" maxlength="160" value="${esc(it?.n || "")}" autocomplete="off"></label>
       <p class="sm mut" id="td-nx"></p><p class="err sm" style="color:var(--bad)" role="alert"></p>
       <button class="btn">${it ? "Save" : "Add"}</button>${it ? `<div class="f2">${it.rep && (s.st === "due" || s.st === "late") ? `<button type="button" class="btn q" data-a="tdskip" data-id="${it.id}">Skip this time</button>` : ""}<button type="button" class="btn d" data-a="tddel" data-id="${it.id}">Delete</button></div>` : ""}</form>`;

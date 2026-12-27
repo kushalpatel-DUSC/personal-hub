@@ -1,6 +1,6 @@
 /* Saving. Every change goes to a small outbox on the phone first, then to the private database,
    so a dropped signal does not lose a tick. Documents: "settings", "h-<id>" per habit, "m-YYYY-MM" per month, "food" for meal numbers, "w-<monday>" per week of meals,
-   "j-YYYY-MM" per month of journal entries, "g-<id>" per goal, "games" for the sports fixtures list, "todo" for the to-do lists.
+   "j-YYYY-MM" per month of journal entries, "g-<id>" per goal, "games" for the sports fixtures list, "todo" for the to-do lists, "pickup" for holiday changes to trash pickup.
    Outside Claude the app keeps everything on the device ("local"), unless the page offers its own sync (window.hubSync, mode "sync"):
    then the device keeps a copy and an outbox, shows them at once, and trades changes with the shared copy whenever it can. */
 const Store = (() => {

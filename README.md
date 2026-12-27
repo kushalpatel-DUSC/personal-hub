@@ -24,5 +24,6 @@ The app keeps working without a signal and sends its changes when it is back onl
 - `todo.js` is the to-do lists and their calendar.
 - `site.js`, `sw.js`, `manifest.webmanifest` and the icons make it installable and let it open without a signal. `sync.js` is the sync described above.
 - `games.json` is the games list, with US TV and streaming. It is refreshed weekly, and the app picks up a new copy the next time it opens.
+- `pickup.json` lists the dates when a holiday means no trash pickup, and nothing else. Trash-night to-dos skip the evening before. It is checked weekly too.
 
 There is no build step. The site is these files, served by GitHub Pages from the `main` branch.

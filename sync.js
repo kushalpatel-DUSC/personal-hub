@@ -6,7 +6,7 @@
    Two devices changing the same document are combined field by field: a change is always applied to the newest copy from GitHub. */
 (() => {
   const API = "https://api.github.com", REPO = "personal-hub-data", CFG = "ht-gh", SHAS = "ht-gh-shas", ASIDE = "ht-set-aside";
-  const LOCAL = ["games"];   // comes with the site itself, so it stays on the device
+  const LOCAL = ["games", "pickup"];   // these come with the site itself, so they stay on the device
   const LS = { get(k, f) { try { return JSON.parse(localStorage.getItem(k)) ?? f; } catch { return f; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } } };
   const merge = (a, b) => { const o = { ...a }; for (const k in b) o[k] = b[k] && typeof b[k] === "object" && !Array.isArray(b[k]) ? merge(o[k] && typeof o[k] === "object" && !Array.isArray(o[k]) ? o[k] : {}, b[k]) : b[k]; return o; };
   const enc = o => { const u = new TextEncoder().encode(JSON.stringify(o)); let s = ""; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };

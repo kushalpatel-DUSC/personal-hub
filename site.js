@@ -1,12 +1,14 @@
 /* Only in the copy of the app that runs as its own site, outside Claude. Entries there are kept on this device (store.js, "local").
-   This file adds what the other copy gets from Claude: the games list, saving a file, and opening without a signal. */
+   This file adds what the other copy gets from Claude: the games and pickup lists, saving a file, and opening without a signal. */
 (() => {
-  // Games: the list ships with the site as games.json, which is refreshed weekly. Take it whenever it differs from the copy on this device.
-  const games = () => fetch("games.json", { cache: "no-store" }).then(r => (r.ok ? r.json() : null)).then(g => {
-    if (g && Array.isArray(g.teams) && JSON.stringify(g) !== JSON.stringify(Store.docs.games)) Store.push(["set", "games", g]);
+  // Two lists ship with the site as files and are refreshed weekly: the games (games.json) and the days when a holiday changes trash pickup
+  // (pickup.json, dates only). Take each whenever it differs from the copy on this device.
+  const take = (file, id, ok) => fetch(file, { cache: "no-store" }).then(r => (r.ok ? r.json() : null)).then(g => {
+    if (g && ok(g) && JSON.stringify(g) !== JSON.stringify(Store.docs[id])) Store.push(["set", id, g]);
   }).catch(() => {});
-  // This file loads before app.js, so wait until the app has started before handing it the list.
-  addEventListener("DOMContentLoaded", games); document.addEventListener("visibilitychange", () => { if (!document.hidden) games(); });
+  const lists = () => { take("games.json", "games", g => Array.isArray(g.teams)); take("pickup.json", "pickup", g => !!g.off && typeof g.off === "object"); };
+  // This file loads before app.js, so wait until the app has started before handing them over.
+  addEventListener("DOMContentLoaded", lists); document.addEventListener("visibilitychange", () => { if (!document.hidden) lists(); });
 
   // Saving a file: the share sheet on a phone (Save to Files, open in Excel), a plain download on a computer. app.js picks this up when it starts.
   window.hubFiles = {
