@@ -4,6 +4,21 @@
    the list is refreshed by writing it again, so a fixture change needs no change to the app. */
 const Extras = c => {
   const { esc, head } = c;
+
+  /* Reminders. The app cannot send alerts, so it hands the phone's own Calendar a small file for each of three daily alerts.
+     The files ship with the site copy of the app, one for every quarter hour (build-site.py writes them), and say nothing personal.
+     The chosen times are kept in settings.rem { m, a, n } as "HHMM". */
+  const SLOTS = [["m", "Morning", "0630", 4, 12, "Phone-free start, then plan the workout."], ["a", "After work", "1530", 12, 20, "Chores and to-dos."], ["n", "Night", "2100", 18, 24, "Trash on its nights, journal, screens off."]];
+  const okAt = (s, v) => /^\d{4}$/.test(v || "") && +v.slice(0, 2) >= s[3] && +v.slice(0, 2) < s[4] && +v.slice(2) % 15 === 0;
+  const remAt = k => { const s = SLOTS.find(x => x[0] === k), v = c.S.rem?.[k]; return okAt(s, v) ? v : s[2]; };
+  const clock = v => `${+v.slice(0, 2) % 12 || 12}:${v.slice(2)} ${+v.slice(0, 2) < 12 ? "AM" : "PM"}`;
+  const remUrl = (k, v) => `${c.site}r/${k}-${v}.ics`, remPage = () => c.site + "reminders.html?" + SLOTS.map(s => s[0] + "=" + remAt(s[0])).join("&");
+  const remCard = () => `<div class="sec"><div class="row"><div class="g"><h2>Reminders</h2><p class="mut">Three alerts a day from your iPhone's Calendar, set for ${SLOTS.map(s => clock(remAt(s[0]))).join(", ").replace(/, ([^,]*)$/, " and $1")}.</p></div><button class="btn q" data-a="open" data-k="rem">Set up</button></div></div>`;
+  document.addEventListener("change", e => {
+    const k = e.target.dataset?.rem, s = SLOTS.find(x => x[0] === k); if (!s || !okAt(s, e.target.value)) return;
+    Store.push(["merge", "settings", { rem: { [k]: e.target.value } }]);
+    const a = document.getElementById("ra-" + k), pg = document.getElementById("ra-page"); if (a) a.href = remUrl(k, e.target.value); if (pg) pg.href = remPage();
+  });
   const QUOTES = [
     ["We are what we repeatedly do. Excellence, then, is not an act, but a habit.", "Will Durant"],
     ["A journey of a thousand miles begins with a single step.", "Lao Tzu"],
@@ -67,6 +82,13 @@ const Extras = c => {
     return `<div class="sec"><div class="row"><h3 class="g">Games</h3><button class="lnk" data-a="open" data-k="games" data-x="">All games</button></div>${ts.map(t => { const g = coming([t], now)[0]; return `<div class="gm">${tag(t)}<span class="g">${g ? `<b>${esc(vs(g))}</b><small>${dayOf(g, now)}, ${time(g)}</small>${watch(g) ? `<small>${watch(g)}</small>` : ""}` : `<small>No games listed</small>`}</span></div>`; }).join("")}</div>`;
   }
   const dlg = {
+    rem() {
+      const opts = s => { let o = ""; for (let h = s[3]; h < s[4]; h++) for (const m of ["00", "15", "30", "45"]) { const v = String(h).padStart(2, "0") + m; o += `<option value="${v}" ${v === remAt(s[0]) ? "selected" : ""}>${clock(v)}</option>`; } return o; };
+      return head("Reminders", "Three alerts a day from the Calendar app on your iPhone.") + `<div class="form">${SLOTS.map(s => `<div class="rem"><label>${s[1]}<select data-rem="${s[0]}" id="rm-${s[0]}">${opts(s)}</select></label><p class="sm mut">${s[5]}</p><a class="btn q" id="ra-${s[0]}" href="${esc(remUrl(s[0], remAt(s[0])))}" target="_blank" rel="noopener">Add the ${s[1].toLowerCase()} alert</a></div>`).join("")}
+      <p class="sm mut">Do this on your iPhone. Each button opens an event that repeats every day and alerts you at its time. Choose Add All, or Add to Calendar, to keep it.</p>
+      <p class="sm mut">To change a time later, delete that event in Calendar first, choosing Delete All Future Events, then add the new one here.</p>
+      <p class="sm mut">If a button does nothing, <a class="lnk" id="ra-page" style="display:inline;min-height:0" href="${esc(remPage())}" target="_blank" rel="noopener">open the reminders page</a> in Safari and add them there.</p></div>`;
+    },
     games(x) {
       const ts = teams(), now = Date.now(), one = ts.find(t => t.id === x), gs = coming(one ? [one] : ts, now); let mo = "", list = "";
       for (const g of gs) {
@@ -85,5 +107,5 @@ const Extras = c => {
   const seg = (a, l, opts, cur) => `<p class="lab" style="margin-top:14px">${l}</p><div class="seg" role="group" aria-label="${l}" style="margin-top:6px">${opts.map(([k, t]) => `<button data-a="${a}" data-v="${k}" aria-pressed="${cur === k}">${t}</button>`).join("")}</div>`;
   const setupCard = () => `<div class="sec"><h2>Display</h2>${seg("look", "Look", [["dark", "Dark"], ["light", "Light"], ["auto", "Match phone"]], ["light", "dark", "auto"].includes(c.S.theme) ? c.S.theme : "dark")}${seg("dense", "Spacing", [["1", "Compact"], ["0", "Roomy"]], c.S.dense !== false ? "1" : "0")}
     <div class="row" style="margin-top:16px"><span class="g">Daily quote at the top of Today</span><button class="btn q" data-a="qtog" role="switch" aria-checked="${c.S.quotes !== false}">${c.S.quotes === false ? "Off" : "On"}</button></div>${teams().length ? `<p class="mut sm" style="margin-top:12px">Games listed for ${esc(teams().map(t => t.name).join(" and "))}${asOf() ? ", checked " + asOf() : ""}.</p>` : ""}</div>`;
-  return { quote, gameDay, card, setupCard, dlg, act };
+  return { quote, gameDay, card, setupCard, remCard, dlg, act };
 };

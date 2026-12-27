@@ -1,0 +1,23 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Personal hub//Reminders//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:Hub morning alert
+BEGIN:VEVENT
+UID:hub-m@personal-hub
+DTSTAMP:20261227T000000Z
+DTSTART:20261228T090000
+DURATION:PT5M
+RRULE:FREQ=DAILY
+SUMMARY:Morning: phone-free start\, plan your workout
+DESCRIPTION:Tick the phone-free wake-up and pick today's workout in your 
+ Personal hub.
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Morning: phone-free start\, plan your workout
+TRIGGER:PT0M
+END:VALARM
+END:VEVENT
+END:VCALENDAR

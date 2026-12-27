@@ -216,7 +216,7 @@ function vHabits() {
   ${old.length ? `<div class="grp">Stopped</div>` + old.map(h => row(h, 0, 1)).join("") : ""}
   ${MU.setupCard()}${XT.setupCard()}
   <div class="sec"><div class="row"><div class="g"><h2>Sick or traveling</h2><p class="mut">Paused days don't count against you.</p></div><button class="btn q" data-a="open" data-k="pause">Pause</button></div>${ps.map(([p, i]) => `<div class="row" style="margin-top:10px"><span class="g">${nice(p.from)} to ${nice(p.to)}</span><button class="lnk" data-a="unpause" data-n="${i}">Remove</button></div>`).join("")}</div>
-  <div class="sec"><h2>Reminders</h2><p style="margin-top:6px">This app can't send notifications. Set a repeating reminder in the iPhone Reminders app for the time you want to check in.</p></div>
+  ${XT.remCard()}
   ${window.hubSetup?.() || ""}<div class="sec"><h2>Your data</h2><p class="mut" style="margin-top:6px">The spreadsheet opens in Excel. The backup can be restored here or in another copy of this app.</p><div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:12px">${downloads ? '<button class="btn q" data-a="csv">Save spreadsheet</button>' : '<button class="btn q" data-a="csvcopy">Copy as spreadsheet</button>'}<button class="btn q" data-a="backup">Copy backup</button><button class="btn q" data-a="open" data-k="restore">Restore</button></div>
   <label style="margin-top:18px;max-width:240px">Weight unit<select id="unit" data-a="unit"><option value="lb" ${unit() === "lb" ? "selected" : ""}>Pounds, inches</option><option value="kg" ${unit() === "kg" ? "selected" : ""}>Kilograms, centimeters</option></select></label><p class="sm mut" style="margin-top:14px">A new day starts at 3 am, so a late night still counts for the day before.</p></div></div>`;
 }
@@ -363,7 +363,8 @@ const ACT = {
   csvcopy() { copy(csv(), "Copied. Paste it into a text file ending in .csv."); }, backup() { copy(JSON.stringify({ app: "habit-tracker", made: T, docs: Store.docs }), "Backup copied. Paste it into Notes to keep it."); }
 };
 MU = Meals({ $, esc, ic, I, TICK, nice, E, head, open, close, redraw, toast, copy, setDay, weights, paint: () => paint(), get T() { return T; }, get H() { return H; }, log });
-XT = Extras({ esc, head, E, get S() { return S; } });
+// The reminder files live with the copy of the app that runs as its own site; this copy links to them there.
+XT = Extras({ esc, head, E, site: window.hubFiles ? "" : "https://kushalpatel-dusc.github.io/personal-hub/", get S() { return S; } });
 LF = Life({ $, $$, esc, ic, TICK, nice, E, head, open, close, toast, sure, uid, rec, log, paused, allDays, weights, unit, cur, U, CAT, revDue, meal: d => MU.sum(d), paint: () => paint(), get T() { return T; }, get H() { return H; }, get S() { return S; } });
 TV = Todo({ $, $$, esc, ic, I, TICK, nice, E, head, open, close, redraw, toast, sure, uid, plural, paint: () => paint(), get T() { return T; } });
 Object.assign(DLG, MU.dlg, LF.dlg, XT.dlg, TV.dlg); Object.assign(ACT, MU.act, LF.act, XT.act, TV.act, { pseg(b) { pv = b.dataset.v; paint(); scrollTo(0, 0); } }); Object.assign(SUB, MU.sub, LF.sub, TV.sub);

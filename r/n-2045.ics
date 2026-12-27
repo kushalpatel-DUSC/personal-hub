@@ -1,0 +1,70 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Personal hub//Reminders//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:Hub night alert
+BEGIN:VEVENT
+UID:hub-n1@personal-hub
+DTSTAMP:20261227T000000Z
+DTSTART:20261228T204500
+DURATION:PT5M
+RRULE:FREQ=WEEKLY;BYDAY=MO,TH
+SUMMARY:Night: garbage out\, journal\, screens off
+DESCRIPTION:Tick them off in your Personal hub. In a holiday week the app
+  says when there is no pickup the next day.
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Night: garbage out\, journal\, screens off
+TRIGGER:PT0M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:hub-n2@personal-hub
+DTSTAMP:20261227T000000Z
+DTSTART:20261229T204500
+DURATION:PT5M
+RRULE:FREQ=WEEKLY;BYDAY=TU
+SUMMARY:Night: paper and cardboard out\, journal\, screens off
+DESCRIPTION:Tick them off in your Personal hub. In a holiday week the app
+  says when there is no pickup the next day.
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Night: paper and cardboard out\, journal\, screens off
+TRIGGER:PT0M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:hub-n3@personal-hub
+DTSTAMP:20261227T000000Z
+DTSTART:20261230T204500
+DURATION:PT5M
+RRULE:FREQ=WEEKLY;BYDAY=WE
+SUMMARY:Night: glass\, plastic and cans out\, journal\, screens off
+DESCRIPTION:Tick them off in your Personal hub. In a holiday week the app
+  says when there is no pickup the next day.
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Night: glass\, plastic and cans out\, journal\, screens off
+TRIGGER:PT0M
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:hub-n4@personal-hub
+DTSTAMP:20261227T000000Z
+DTSTART:20270101T204500
+DURATION:PT5M
+RRULE:FREQ=WEEKLY;BYDAY=FR,SA,SU
+SUMMARY:Night: journal\, screens off
+DESCRIPTION:Tick them off in your Personal hub.
+TRANSP:TRANSPARENT
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Night: journal\, screens off
+TRIGGER:PT0M
+END:VALARM
+END:VEVENT
+END:VCALENDAR
