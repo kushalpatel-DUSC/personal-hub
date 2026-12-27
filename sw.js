@@ -1,0 +1,13 @@
+/* Lets the app open without a signal. Every request tries the network first, so an update shows up on the next visit,
+   and falls back to the copy kept on the device. Nothing the person enters passes through here: entries live in the browser's own storage. */
+const CACHE = "hub-1";
+const SHELL = ["./", "style.css", "look.js", "engine.js", "icons.js", "store.js", "guides.js", "meals-core.js", "meals.js", "life.js", "extras.js", "app.js", "site.js", "games.json", "manifest.webmanifest", "icon-192.png", "apple-touch-icon.png"];
+self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => {})); });
+self.addEventListener("activate", e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
+self.addEventListener("fetch", e => {
+  const q = e.request; if (q.method !== "GET") return;
+  e.respondWith(fetch(q).then(r => {
+    if (r.ok || r.type === "opaque") { const copy = r.clone(); caches.open(CACHE).then(c => c.put(q, copy)).catch(() => {}); }
+    return r;
+  }).catch(() => caches.match(q, { ignoreSearch: true }).then(r => r || (q.mode === "navigate" ? caches.match("./") : Response.error()))));
+});
