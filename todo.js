@@ -1,4 +1,4 @@
-/* To-do lists and their calendar. One saved document, "todo": { lists: { id: { name, c, o } }, items: { id: item }, seeded }.
+/* To-do lists and their calendar. One saved document, "todo": { lists: { id: { name, c, o } }, items: { id: item }, seeded, v }.
    Both are kept by id so that a change writes only the to-do it touches; a removed one is saved as null.
    c is a list's color slot, kept with the list so that removing another list never repaints it. o is its place in the order.
    An item is { l: list id, t: title, n: note } plus one of
@@ -44,11 +44,12 @@ const TD = (() => {
     return r.n === 12 ? "every year" : (r.n === 1 ? "every month" : `every ${r.n} months`) + " on the " + ord(+it.from.slice(8));
   };
 
-  const START = [{ id: "home", name: "Home", c: 0, o: 0 }, { id: "tasks", name: "Tasks", c: 1, o: 1 }, { id: "people", name: "People", c: 2, o: 2 }];
-  // A starter Home list. Weekly jobs are spread over the week and the every-other-week jobs are split between the two weeks.
+  // Home is for home projects. The jobs that repeat have lists of their own, placed right after it.
+  const START = [{ id: "home", name: "Home", c: 0, o: 0 }, { id: "clean", name: "Cleaning", c: 4, o: 0.3 }, { id: "trash", name: "Trash", c: 3, o: 0.6 }, { id: "tasks", name: "Tasks", c: 1, o: 1 }, { id: "people", name: "People", c: 2, o: 2 }];
+  // Starter chores. Weekly jobs are spread over the week and the every-other-week jobs are split between the two weeks.
   // The "out tonight" ones fall on the evening before a pickup and drop off if the evening passes.
   const starter = now => {
-    const b = E.add(E.monday(now), 7), j = (id, t, days, x = {}) => ({ id, l: "home", t, n: x.note || "", rep: { k: "w", n: x.n || 1, days }, from: x.b ? b : now, last: null, log: [], exp: x.exp ? 1 : 0 });
+    const b = E.add(E.monday(now), 7), j = (id, t, days, x = {}) => ({ id, l: x.exp ? "trash" : "clean", t, n: x.note || "", rep: { k: "w", n: x.n || 1, days }, from: x.b ? b : now, last: null, log: [], exp: x.exp ? 1 : 0 });
     return [
       j("s1", "Garbage out tonight", [0, 3], { exp: 1, note: "After 8 PM. Bulk items and yard waste on Monday nights only." }),
       j("s2", "Paper and cardboard out tonight", [1], { exp: 1, note: "After 8 PM." }),
@@ -62,7 +63,9 @@ const TD = (() => {
       j("s10", "Clean out the fridge", [0], { n: 2, b: 1, note: "Old food can go out with tonight's garbage." }),
       j("s11", "Dust", [5], { n: 2, b: 1, note: "Dust before you vacuum." })];
   };
-  return { ok, isOcc, nextOn, prevOn, state, tick, untick, skip, says, START, starter };
+  // First projects for the Home list, each with a small first step.
+  const projects = () => [["p1", "Organize the basement", "First step: take 15 minutes to sort one corner into keep, donate and trash."], ["p2", "Donate items", "First step: fill one bag with clothes."], ["p3", "Start composting", "First step: pick up a kitchen pail."]].map(([id, t, n]) => ({ id, l: "home", t, n, due: null, done: null }));
+  return { ok, isOcc, nextOn, prevOn, state, tick, untick, skip, says, START, starter, projects };
 })();
 if (typeof module !== "undefined") module.exports = TD;
 
@@ -92,17 +95,38 @@ const Todo = c => {
   // Every field is written, with null for the ones that do not apply, so that a to-do can change from one-off to repeating and back.
   const flat = it => ({ l: it.l, t: it.t, n: it.n || null, due: it.rep ? null : it.due || null, done: it.rep ? null : it.done || null, rep: it.rep ? { k: it.rep.k, n: it.rep.n, days: it.rep.k === "w" ? it.rep.days : null } : null, from: it.rep ? it.from : null, last: it.rep ? it.last || null : null, log: it.rep ? it.log || [] : null, at: it.rep ? it.at || null : null, pl: it.rep ? it.pl || null : null, exp: it.rep && it.exp ? 1 : null });
   const listMap = ls => Object.fromEntries(ls.map(l => [l.id, { name: l.name, c: l.c, o: l.o }]));
-  const put = (items, lists) => { const ls = { ...(raw()?.lists ? {} : listMap(doc().lists)), ...lists }, o = { seeded: 1 }; if (Object.keys(ls).length) o.lists = ls; if (Object.keys(items).length) o.items = items; Store.push(["merge", "todo", o]); };
+  const VER = 2;   // v in the saved document: 2 once the chores and trash nights have lists of their own
+  const put = (items, lists) => { const ls = { ...(raw()?.lists ? {} : listMap(doc().lists)), ...lists }, o = { seeded: 1 }; if (!raw()) o.v = VER; if (Object.keys(ls).length) o.lists = ls; if (Object.keys(items).length) o.items = items; Store.push(["merge", "todo", o]); };
   const write = it => put({ [it.id]: flat(it) });
-  const healthy = () => ["db", "local", "local-only"].includes(Store.mode);
-  // The starter Home list is added once, the first time there is no to-do document at all. Never while saved data is still loading.
-  const seed = () => { if (seeding || raw() || !healthy()) return; seeding = true; setTimeout(() => { if (!raw() && healthy()) put(Object.fromEntries(TD.starter(c.T).map(i => [i.id, flat(i)]))); seeding = false; }, 0); };
+  // Saved data has loaded. With sync, that means this device has heard from the shared copy since it opened.
+  const healthy = () => ["db", "local", "local-only"].includes(Store.mode) || (Store.mode === "sync" && !!Store.sync?.status().at);
+  // The list for a kind of starter to-do: one with that id or name if there is one, and otherwise it is added after Home.
+  const spot = (d, add, want) => {
+    const l = d.lists.find(x => x.id === want.id) || d.lists.find(x => x.name.trim().toLowerCase() === want.name.toLowerCase()); if (l) return l.id;
+    const all = [...d.lists, ...Object.values(add)], used = new Set(all.map(x => x.c)), home = d.lists.find(x => x.id === "home"), nxt = home ? Math.min(home.o + 1, ...d.lists.filter(x => x.o > home.o).map(x => x.o)) : 0;
+    add[want.id] = { name: want.name, c: used.has(want.c) ? [0, 1, 2, 3, 4, 5].find(n => !used.has(n)) ?? want.c : want.c, o: home ? home.o + (nxt - home.o) * want.o : Math.max(...all.map(x => x.o)) + 1 };
+    return want.id;
+  };
+  const spots = (d, add) => ({ clean: spot(d, add, TD.START[1]), trash: spot(d, add, TD.START[2]) });
+  // Made once to a list started before the chores had lists of their own: the starter chores and trash nights still on Home move to
+  // Cleaning and Trash, and Home gets its first projects. Only the list a to-do is on changes, so its ticks and edits stay as they are.
+  const upgrade = () => {
+    const d = raw(), cur = doc(), lists = {}, items = {}, to = spots(cur, lists);
+    for (const s of TD.starter(c.T)) if (d.items?.[s.id]?.l === "home") items[s.id] = { l: to[s.l] };
+    if (cur.lists.some(l => l.id === "home")) for (const p of TD.projects()) if (!(p.id in (d.items || {}))) items[p.id] = flat(p);
+    const o = { v: VER }; if (Object.keys(lists).length) o.lists = lists; if (Object.keys(items).length) o.items = items; Store.push(["merge", "todo", o]);
+  };
+  // The starter lists are added once, the first time there is no to-do document at all. Never while saved data is still loading.
+  const seed = () => {
+    if (seeding || raw()?.v >= VER || !healthy()) return; seeding = true;
+    setTimeout(() => { seeding = false; if (!healthy()) return; const d = raw(); if (!d) put(Object.fromEntries([...TD.starter(c.T), ...TD.projects()].map(i => [i.id, flat(i)]))); else if (!(d.v >= VER)) upgrade(); }, 0);
+  };
   // One-offs ticked more than a month ago are dropped, and the nulls left by removed to-dos are cleared out now and then.
   const tidy = () => {
     const d = raw(); if (tidied || !d || Store.mode !== "db" && Store.mode !== "local") return; tidied = true;
     const cut = E.add(c.T, -30), all = Object.entries(d.items || {}), keepI = all.filter(([, i]) => i && !(!i.rep && isDate(i.done) && i.done < cut));
     if (all.length - keepI.length < 25) return;
-    setTimeout(() => Store.push(["set", "todo", { lists: Object.fromEntries(Object.entries(d.lists || {}).filter(([, l]) => l)), items: Object.fromEntries(keepI), seeded: 1 }]), 0);
+    setTimeout(() => Store.push(["set", "todo", { lists: Object.fromEntries(Object.entries(d.lists || {}).filter(([, l]) => l)), items: Object.fromEntries(keepI), seeded: 1, v: d.v || null }]), 0);
   };
 
   /* ---------- What falls on a day ---------- */
@@ -139,6 +163,7 @@ const Todo = c => {
     else if (late) bits.push((o.list ? "overdue since " : "Overdue since ") + rel(s.d));
     else if (s.st === "due") { if (!o.today) bits.push("Today"); }
     else if (s.st === "soon" && s.d) bits.push(cap(rel(s.d)));
+    else if (s.st === "open" && it.n) bits.push(it.n);
     if (it.rep && !o.today) bits.push(TD.says(it));
     if (it.n && o.today && !tk) bits.push(it.n);
     return `<div class="hb td${tk ? " done" : ""}${late ? " late" : ""}" style="--c:${col(l)}"><button class="t" data-a="tdtog" data-id="${it.id}" role="checkbox" aria-checked="${tk}"><span class="chk"><span class="tk">${TICK}</span></span><span><span class="nm">${esc(it.t)}</span>${bits.length ? `<span class="sm mut">${esc(bits.join(" · "))}</span>` : ""}</span></button><button class="ico more" data-a="open" data-k="tdedit" data-x="${it.id}" aria-label="Edit ${esc(it.t)}">${I.more}</button></div>`;
@@ -159,7 +184,7 @@ const Todo = c => {
     const d = doc(), now = c.T, cut = E.add(now, -7);
     const sect = l => {
       const live = sorted(d.items.filter(i => i.l === l.id && (i.rep || !i.done || i.done === now))), n = live.filter(i => ["late", "due"].includes(st(i).st)).length;
-      return `<div class="grp tdh"><i class="tag" style="background:${col(l)}"></i><h2 class="g">${esc(l.name)}</h2>${n ? `<span>${n} due</span>` : ""}<button class="ico" data-a="open" data-k="tdedit" data-x="+${l.id}" aria-label="Add a to-do to ${esc(l.name)}">${PLUS}</button></div>` + (live.length ? live.map(i => row(i, d)).join("") : '<p class="tde sm mut">Nothing on this list.</p>');
+      return `<div class="grp tdh"><i class="tag" style="background:${col(l)}"></i><h2 class="g">${esc(l.name)}</h2>${n ? `<span>${n} due</span>` : ""}<button class="ico" data-a="open" data-k="tdedit" data-x="+${l.id}" aria-label="Add a to-do to ${esc(l.name)}">${PLUS}</button></div>` + (live.length ? live.map(i => row(i, d)).join("") : `<p class="tde sm mut">${l.id === "home" ? "No home projects yet. Add one with the plus button." : "Nothing on this list."}</p>`);
     };
     const gone = d.items.filter(i => !i.rep && i.done && i.done < now && i.done >= cut).sort((a, b) => (a.done < b.done ? 1 : -1));
     return d.lists.map(sect).join("") + (gone.length ? `<div class="grp tdh"><h2 class="g">Done this past week</h2><button class="lnk" data-a="tdold" aria-expanded="${old}">${old ? "Hide" : "Show " + gone.length}</button></div>` + (old ? gone.map(i => row(i, d, { list: 1 })).join("") : "") : "") +
@@ -236,10 +261,10 @@ const Todo = c => {
       <button class="btn">${it ? "Save" : "Add"}</button>${it ? `<div class="f2">${it.rep && (s.st === "due" || s.st === "late") ? `<button type="button" class="btn q" data-a="tdskip" data-id="${it.id}">Skip this time</button>` : ""}<button type="button" class="btn d" data-a="tddel" data-id="${it.id}">Delete</button></div>` : ""}</form>`;
     },
     tdlists() {
-      const d = doc(), home = d.lists.find(l => l.id === "home") || d.lists[0];
+      const d = doc();
       return head("Lists", "Rename, add or remove a list.") + `<form class="form" id="ftdl">${d.lists.map((l, i) => `<div class="row"><i class="tag" style="background:${col(l)}"></i><input class="g" data-id="${l.id}" value="${esc(l.name)}" maxlength="24" aria-label="Name of list ${i + 1}" autocomplete="off">${d.lists.length > 1 ? `<button type="button" class="lnk" data-a="tdlrm" data-id="${l.id}">Remove</button>` : ""}</div>`).join("")}
       <label>Add a list (optional)<input id="tdl-new" maxlength="24" placeholder="Such as Errands or Health" autocomplete="off"></label><p class="err sm" style="color:var(--bad)" role="alert"></p><button class="btn">Save</button>
-      ${d.items.some(i => /^s\d+$/.test(i.id)) ? "" : `<button type="button" class="btn q" data-a="tdstart">Add starter chores to ${esc(home.name)}</button><p class="sm mut">Eight weekly and every-other-week cleaning jobs and three trash nights, all set to repeat. You can edit or delete any of them.</p>`}</form>`;
+      ${d.items.some(i => /^s\d+$/.test(i.id)) ? "" : `<button type="button" class="btn q" data-a="tdstart">Add starter chores</button><p class="sm mut">Eight weekly and every-other-week jobs on a Cleaning list and three trash nights on a Trash list, all set to repeat. You can edit or delete any of them.</p>`}</form>`;
     }
   };
   // Names as typed in the Lists form, so a rename is kept when another button in the form is used.
@@ -263,7 +288,7 @@ const Todo = c => {
       if (its.length && !sure(b, `Remove with its ${plural(its.length, "to-do")}?`)) return;
       const names = typed(); put(Object.fromEntries(its.map(i => [i.id, null])), { ...listMap(d.lists.map(l => ({ ...l, name: names[l.id] || l.name }))), [id]: null }); redraw();
     },
-    tdstart() { const d = doc(), home = d.lists.find(l => l.id === "home") || d.lists[0]; put(Object.fromEntries(TD.starter(c.T).filter(i => !d.items.some(x => x.id === i.id)).map(i => [i.id, flat({ ...i, l: home.id })]))); close(); toast("Starter chores added"); }
+    tdstart() { const d = doc(), lists = {}, to = spots(d, lists); put(Object.fromEntries(TD.starter(c.T).filter(i => !d.items.some(x => x.id === i.id)).map(i => [i.id, flat({ ...i, l: to[i.l] })])), lists); close(); toast("Starter chores added"); }
   };
   const sub = {
     ftd(f) {
