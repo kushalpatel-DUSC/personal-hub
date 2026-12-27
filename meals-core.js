@@ -1,5 +1,6 @@
 /* Meal planning, brought over from Keel: the ingredient and meal lists, calorie and protein targets,
-   the week generator and the grocery list. Pure logic with no page code. Everything hangs off K. */
+   the fill-in suggestions and the grocery list. Pure logic with no page code. Everything hangs off K.
+   You choose each meal. Nothing is planned until it is picked, or until "Fill the rest" is asked for. */
 const K = (() => {
 /* ===== Keel data: ingredients and meals =====
    Pescatarian, dairy-free, no eggs. Dinners are also gluten-free, soy-free, honey-free and low in fructose. Nutrition per unit is approximate
@@ -47,7 +48,7 @@ const ING_ROWS = {
 
   // Frozen
   edamame:   ['Shelled edamame', 'Frozen', 'cup', 188, 18.4, 13.8, 8, '12-oz bag', 2.2, 'pack', 0, ''],
-  blueberries: ['Blueberries', 'Frozen', 'cup', 80, 0.7, 19, 1, '16-oz bag', 3, 'pack', 0, 'Plain blueberries. Mixed-berry bags usually contain raspberries'],
+  blueberries: ['Blueberries', 'Frozen', 'cup', 80, 0.7, 19, 1, '16-oz bag', 3, 'pack', 0, 'Check label: plain blueberries only. Mixed-berry bags usually contain raspberries'],
   strawberries: ['Strawberries', 'Frozen', 'cup', 52, 0.6, 13.6, 0.2, '16-oz bag', 3, 'pack', 0, 'Plain strawberries, not a berry mix'],
   mango:     ['Mango chunks', 'Frozen', 'cup', 100, 1.4, 25, 0.6, '16-oz bag', 3, 'pack', 0, ''],
   cherries:  ['Dark sweet cherries', 'Frozen', 'cup', 90, 1.5, 22, 0.3, '16-oz bag', 3, 'pack', 0, ''],
@@ -57,6 +58,8 @@ const ING_ROWS = {
   tortilla:  ['Whole-wheat tortilla', 'Bread & grains', '', 130, 4, 22, 3.5, 'pack of 8', 8, 'pack', 0, 'Check label: some contain milk or whey'],
   pita:      ['Whole-wheat pita', 'Bread & grains', '', 170, 6, 35, 1.7, 'pack of 6', 6, 'pack', 0, 'Check label: usually dairy-free'],
   ricecake:  ['Plain rice cake', 'Bread & grains', '', 35, 0.7, 7.3, 0.3, 'sleeve', 14, 'pack', 0, 'Plain only. Cheese and caramel flavors have dairy'],
+  crackers:  ['Whole-grain crackers', 'Bread & grains', '', 20, 0.5, 3.3, 0.6, '8.5-oz box', 50, 'pack', 0, 'Check label: some crackers contain milk or butter'],
+  chips:     ['Potato chips', 'Pantry', 'oz', 160, 2, 15, 10, '8-oz bag', 8, 'pack', 0, 'Single-serve 1-oz bags do the measuring for you'],
   oats:      ['Rolled oats', 'Bread & grains', 'cup', 300, 10, 54, 5, '18-oz canister', 6.5, 'pack', 1, ''],
   rice:      ['Brown rice, cooked', 'Bread & grains', 'cup', 218, 4.5, 46, 1.6, 'microwave pouch', 2, 'pack', 0, 'Check label on pouches: some contain soy or butter. A pot from dry rice is safest'],
   quinoa:    ['Quinoa, cooked', 'Bread & grains', 'cup', 222, 8.1, 39.4, 3.6, '12-oz bag dry', 6, 'pack', 0, '1 cup dry makes about 3 cups. Buy one labeled gluten-free'],
@@ -98,14 +101,15 @@ const SECTIONS = ['Produce', 'Fish & seafood', 'Plant protein & fridge', 'Frozen
 
 /* Meals. type: b = breakfast, l = lunch, d = dinner, s = snack.
    tags: smoothie, ahead (make the night before), batch (cook once for several lunches),
-   assemble (5-minute pack), nocook, weekend, pre / post (workout timing), tuna,
+   assemble (5-minute pack), nocook, weekend, pre / post (workout timing),
+   fav (shown first when picking), treat (pick it yourself: never filled in for you),
    gf (dinner made without gluten, soy, honey, fruit, added sugar, onion or garlic),
    kid (weekend family breakfast, cooked for the whole table)
    main: the main protein, used to keep variety across a day
    keeps: fridge days for packed lunches */
 const MEAL_ROWS = [
   // ---------- Breakfast: simple, smoothie-led ----------
-  { id: 'b-pb', name: 'PB and blueberry smoothie', type: 'b', time: 5, tags: ['smoothie', 'nocook'], main: 'plant',
+  { id: 'b-pb', name: 'PB and blueberry smoothie', type: 'b', time: 5, tags: ['smoothie', 'nocook', 'fav'], main: 'plant',
     ing: [['protein', 1], ['blueberries', 1], ['soymilk', 1], ['pb', 1], ['spinach', 1]],
     steps: ['Blend everything until smooth. The frozen blueberries make it thick and cold without ice.'],
     tip: 'Tastes like a peanut butter and jelly sandwich. Night before: put everything except the soy milk in a jar in the freezer.' },
@@ -131,11 +135,15 @@ const MEAL_ROWS = [
   { id: 'b-chia', name: 'Protein chia pudding', type: 'b', time: 5, tags: ['ahead', 'nocook'], main: 'plant',
     ing: [['chia', 2], ['soymilk', 1], ['protein', 1], ['blueberries', 0.5]],
     steps: ['Night before: whisk chia, soy milk and protein powder. Refrigerate.', 'Morning: top with blueberries.'] },
-  { id: 'b-toast', name: 'PB apple toast and soy shake', type: 'b', time: 5, tags: ['pre'], main: 'plant',
+  { id: 'b-toast', name: 'PB apple toast and soy shake', type: 'b', time: 5, tags: ['pre', 'fav'], main: 'plant',
     ing: [['bread', 2], ['pb', 1], ['apple', 0.5], ['soymilk', 1], ['protein', 1]],
     steps: ['Toast the bread, spread with peanut butter, top with thin apple slices.', 'Shake the protein powder with the soy milk.'],
     tip: 'The biggest breakfast here. Good before a morning session or a game.' },
-  { id: 'b-lox', name: 'Smoked salmon avocado toast', type: 'b', time: 6, tags: ['weekend'], main: 'salmon',
+  { id: 'b-pboats', name: 'Peanut butter oatmeal', type: 'b', time: 5, tags: ['fav'], main: 'plant',
+    ing: [['oats', 0.5], ['soymilk', 1], ['protein', 1], ['pb', 1], ['cinnamon', 0.25]],
+    steps: ['Microwave the oats and soy milk for 2 minutes, stirring halfway.', 'Stir in the protein powder, then the peanut butter and cinnamon. Loosen with a splash of soy milk if it is thick.'],
+    tip: 'Sliced apple on top is good here.' },
+  { id: 'b-lox', off: 1, name: 'Smoked salmon avocado toast', type: 'b', time: 6, tags: ['weekend'], main: 'salmon',
     ing: [['bread', 2], ['smoked', 3], ['avocado', 0.5], ['cucumber', 0.25], ['lemon', 0.25]],
     steps: ['Toast the bread and mash the avocado onto it.', 'Top with smoked salmon, cucumber slices, lemon and black pepper.'] },
   { id: 'b-tofu', name: 'Tofu scramble wrap', type: 'b', time: 12, tags: ['weekend'], main: 'tofu',
@@ -173,13 +181,16 @@ const MEAL_ROWS = [
     steps: ['Stir together the applesauce, oats, soy milk, chia, baking powder and cinnamon, then fold in the blueberries.', 'Spoon into an oiled muffin tin, about three cups a person. Bake at 350°F for 22 to 25 minutes.', 'Top with peanut butter. Leftovers keep 4 days and reheat in 30 seconds.'] },
 
   // ---------- Lunch: packs for work ----------
-  { id: 'l-salmonbowl', name: 'Salmon rice bowl with edamame', type: 'l', time: 25, tags: ['batch'], main: 'salmon', keeps: 3, pack: 'Eat cold or reheat',
+  { id: 'l-salmonbowl', name: 'Salmon rice bowl with edamame', type: 'l', time: 25, tags: ['batch', 'fav'], main: 'salmon', keeps: 3, pack: 'Eat cold or reheat',
     ing: [['salmon', 5], ['rice', 0.75], ['edamame', 0.5], ['cucumber', 0.5], ['soysauce', 1], ['sesameoil', 1]],
     steps: ['Bake the salmon at 400°F for 12 to 14 minutes with salt and pepper.', 'Divide rice, edamame and sliced cucumber between containers. Flake the salmon on top.', 'Pack the soy sauce and sesame oil in a small pot and pour over at lunch.'] },
-  { id: 'l-tunabean', name: 'Tuna and white bean salad box', type: 'l', time: 10, tags: ['batch', 'nocook', 'tuna'], main: 'tuna', keeps: 3, pack: 'Eat cold',
+  { id: 'l-tunabean', off: 1, name: 'Tuna and white bean salad box', type: 'l', time: 10, tags: ['batch', 'nocook'], main: 'tuna', keeps: 3, pack: 'Eat cold',
     ing: [['tuna', 1], ['whitebeans', 0.75], ['tomatoes', 0.5], ['cucumber', 0.5], ['greens', 2], ['oliveoil', 2], ['lemon', 0.5], ['pita', 1]],
     steps: ['Toss drained tuna, rinsed beans, halved tomatoes and diced cucumber with olive oil, lemon, salt and pepper.', 'Pack the greens on top so they stay crisp. Pita on the side.'],
     tip: 'No cooking at all. The bean mix gets better on day two.' },
+  { id: 'l-salmonbean', name: 'Salmon and white bean salad box', type: 'l', time: 10, tags: ['batch', 'nocook', 'fav'], main: 'salmon', keeps: 3, pack: 'Eat cold',
+    ing: [['cansalmon', 1], ['whitebeans', 0.75], ['tomatoes', 0.5], ['cucumber', 0.5], ['greens', 2], ['oliveoil', 1], ['lemon', 0.5], ['pita', 1]],
+    steps: ['Toss drained canned salmon, rinsed beans, halved tomatoes and diced cucumber with olive oil, lemon, salt and pepper.', 'Pack the greens on top so they stay crisp. Pita on the side.'] },
   { id: 'l-tofubowl', name: 'Sesame tofu rice bowl', type: 'l', time: 30, tags: ['batch'], main: 'tofu', keeps: 4, pack: 'Reheat',
     ing: [['tofu', 7], ['rice', 0.75], ['broccoli', 1.5], ['edamame', 0.5], ['soysauce', 1], ['sesameoil', 1], ['garlic', 1]],
     steps: ['Press and cube the tofu. Toss with soy sauce, garlic and sesame oil.', 'Roast the tofu and broccoli on one sheet pan at 425°F for 20 minutes.', 'Pack over rice with the edamame.'] },
@@ -190,21 +201,27 @@ const MEAL_ROWS = [
     ing: [['chickpeas', 0.75], ['tofu', 5], ['coconut', 0.25], ['dicedtom', 0.5], ['spinach', 2], ['onion', 0.25], ['rice', 0.75], ['curry', 2], ['garlic', 1]],
     steps: ['Soften the onion and garlic, stir in the curry powder for a minute.', 'Add tomatoes, coconut milk, chickpeas and cubed tofu. Simmer 15 minutes.', 'Wilt in the spinach. Pack over rice.'],
     tip: 'Freezes well. Lower in protein than the fish lunches, so pair it with a shake.' },
-  { id: 'l-quinoa', name: 'Mediterranean quinoa salad with salmon', type: 'l', time: 15, tags: ['batch', 'nocook'], main: 'salmon', keeps: 3, pack: 'Eat cold',
+  { id: 'l-quinoa', name: 'Mediterranean quinoa salad with salmon', type: 'l', time: 15, tags: ['batch', 'nocook', 'fav'], main: 'salmon', keeps: 3, pack: 'Eat cold',
     ing: [['cansalmon', 1], ['quinoa', 0.75], ['chickpeas', 0.25], ['cucumber', 0.5], ['tomatoes', 0.5], ['oliveoil', 2], ['lemon', 0.5]],
     steps: ['Toss cooked quinoa, chickpeas, diced cucumber and halved tomatoes with olive oil, lemon, salt and pepper.', 'Flake the canned salmon over each portion.'] },
   { id: 'l-chili', name: 'Tempeh and black bean chili', type: 'l', time: 35, tags: ['batch'], main: 'tempeh', keeps: 5, pack: 'Reheat',
     ing: [['tempeh', 4], ['blackbeans', 0.5], ['dicedtom', 0.75], ['onion', 0.25], ['pepper', 0.5], ['rice', 0.5], ['chili', 2], ['garlic', 1], ['oliveoil', 1]],
     steps: ['Crumble the tempeh and brown it in oil with the onion, pepper and garlic.', 'Add spices, beans and tomatoes. Simmer 20 minutes.', 'Pack over rice.'],
     tip: 'Freezes well in single portions.' },
-  { id: 'l-tunawrap', name: 'Tuna avocado wrap and an apple', type: 'l', time: 5, tags: ['assemble', 'nocook', 'tuna'], main: 'tuna', keeps: 1, pack: 'Eat cold',
+  { id: 'l-tunawrap', off: 1, name: 'Tuna avocado wrap and an apple', type: 'l', time: 5, tags: ['assemble', 'nocook'], main: 'tuna', keeps: 1, pack: 'Eat cold',
     ing: [['tortilla', 1], ['tuna', 1], ['avocado', 0.5], ['spinach', 1], ['lemon', 0.25], ['apple', 1]],
     steps: ['Mash the tuna with avocado, lemon, salt and pepper. No mayo needed.', 'Roll in the tortilla with spinach. Wrap tightly in foil.'],
     tip: 'Five minutes in the morning. The lemon keeps the avocado green until lunch.' },
-  { id: 'l-noodles', name: 'Peanut noodle box with tofu', type: 'l', time: 25, tags: ['batch'], main: 'tofu', keeps: 4, pack: 'Eat cold',
+  { id: 'l-salmonwrap', name: 'Salmon avocado wrap and an apple', type: 'l', time: 5, tags: ['assemble', 'nocook', 'fav'], main: 'salmon', keeps: 1, pack: 'Eat cold',
+    ing: [['tortilla', 1], ['cansalmon', 1], ['avocado', 0.5], ['spinach', 1], ['lemon', 0.25], ['apple', 1]],
+    steps: ['Mash the drained canned salmon with avocado, lemon, salt and pepper.', 'Roll in the tortilla with spinach. Wrap tightly in foil.'] },
+  { id: 'l-pbbox', name: 'Peanut butter apple sandwich with edamame', type: 'l', time: 5, tags: ['assemble', 'nocook', 'fav'], main: 'plant', keeps: 1, pack: 'Eat cold',
+    ing: [['bread', 2], ['pb', 2], ['apple', 1], ['edamame', 0.75]],
+    steps: ['Spread the peanut butter on the bread and layer in thin apple slices from half the apple.', 'Pack the rest of the apple and the edamame on the side. The edamame thaws by lunch.'] },
+  { id: 'l-noodles', name: 'Peanut noodle box with tofu', type: 'l', time: 25, tags: ['batch', 'fav'], main: 'tofu', keeps: 4, pack: 'Eat cold',
     ing: [['pasta', 2], ['tofu', 5], ['edamame', 0.5], ['carrot', 1], ['cabbage', 1], ['pb', 1], ['soysauce', 1], ['lime', 0.5], ['sesameoil', 1]],
     steps: ['Cook the spaghetti, rinse cold. Pan-fry the cubed tofu until golden.', 'Whisk peanut butter, soy sauce, lime, sesame oil and a splash of hot water.', 'Toss noodles, tofu, edamame, grated carrot and cabbage with the sauce.'] },
-  { id: 'l-snackbox', name: 'Smoked salmon and hummus box', type: 'l', time: 5, tags: ['assemble', 'nocook'], main: 'salmon', keeps: 2, pack: 'Eat cold',
+  { id: 'l-snackbox', off: 1, name: 'Smoked salmon and hummus box', type: 'l', time: 5, tags: ['assemble', 'nocook'], main: 'salmon', keeps: 2, pack: 'Eat cold',
     ing: [['smoked', 3], ['hummus', 3], ['pita', 1], ['cucumber', 0.5], ['tomatoes', 0.5], ['edamame', 0.5]],
     steps: ['Pack everything in a divided container. Nothing to cook.'] },
   { id: 'l-shrimpsalad', name: 'Shrimp and quinoa power salad', type: 'l', time: 20, tags: ['batch'], main: 'shrimp', keeps: 3, pack: 'Eat cold',
@@ -215,7 +232,7 @@ const MEAL_ROWS = [
   // Cooked for the table, so every dinner is also gluten-free, soy-free and honey-free, with no fruit,
   // no added sugar, and no onion or garlic. Vegetables are the lowest-sugar ones. Ids are unchanged
   // from the first version so saved plans still load.
-  { id: 'd-sheetsalmon', name: 'Sheet-pan salmon, potatoes and broccoli', type: 'd', time: 30, tags: ['gf'], main: 'salmon',
+  { id: 'd-sheetsalmon', name: 'Sheet-pan salmon, potatoes and broccoli', type: 'd', time: 30, tags: ['gf', 'fav'], main: 'salmon',
     ing: [['salmon', 6], ['potato', 1], ['broccoli', 1], ['oliveoil', 2], ['dill', 1]],
     steps: ['Roast the potato in chunks at 425°F for 15 minutes with half the oil and salt.', 'Add the broccoli and salmon with the rest of the oil, salt and pepper. Roast 12 to 15 minutes more.', 'Scatter with dill.'] },
   { id: 'd-fajita', name: 'Cumin shrimp rice bowls', type: 'd', time: 15, tags: ['gf'], main: 'shrimp',
@@ -233,7 +250,7 @@ const MEAL_ROWS = [
   { id: 'd-curry', name: 'Ginger-turmeric cod with rice and bok choy', type: 'd', time: 20, tags: ['gf'], main: 'cod',
     ing: [['cod', 7], ['rice', 0.75], ['bokchoy', 2], ['ginger', 1], ['turmeric', 1], ['oliveoil', 2]],
     steps: ['Warm the oil with the grated ginger and turmeric for a minute.', 'Add the cod in chunks with a splash of water and salt. Cover and simmer 6 minutes.', 'Add the bok choy for 2 minutes, until just tender. Serve over rice.'] },
-  { id: 'd-honeysalmon', name: 'Seared salmon with quinoa and cucumber salad', type: 'd', time: 20, tags: ['gf'], main: 'salmon',
+  { id: 'd-honeysalmon', name: 'Seared salmon with quinoa and cucumber salad', type: 'd', time: 20, tags: ['gf', 'fav'], main: 'salmon',
     ing: [['salmon', 6], ['quinoa', 0.75], ['spinach', 2], ['cucumber', 0.5], ['oliveoil', 1], ['vinegar', 1], ['dill', 1]],
     steps: ['Season the salmon. Sear skin-side down for 4 minutes, flip for 3.', 'Toss the spinach and sliced cucumber with the oil, vinegar, salt and dill.', 'Serve with the quinoa.'] },
   { id: 'd-stirfry', name: 'Ginger shrimp fried rice with bok choy', type: 'd', time: 20, tags: ['gf'], main: 'shrimp',
@@ -241,17 +258,27 @@ const MEAL_ROWS = [
     steps: ['Sear the shrimp with the ginger in hot oil for 3 minutes. Set aside.', 'Fry cold cooked rice in the same pan for 3 minutes, then add the bok choy for 2 more.', 'Return the shrimp, fold in the spinach and season with salt and pepper. No soy sauce.'] },
 
   // ---------- Snacks ----------
-  { id: 's-applepb', name: 'Apple and peanut butter', type: 's', time: 2, tags: ['pre', 'nocook'], main: 'plant',
+  { id: 's-applepb', name: 'Apple and peanut butter', type: 's', time: 2, tags: ['pre', 'nocook', 'fav'], main: 'plant',
     ing: [['apple', 1], ['pb', 1]], steps: ['Slice the apple and dip.'] },
+  { id: 's-apple', name: 'An apple', type: 's', time: 1, tags: ['pre', 'nocook', 'fav'], main: 'plant',
+    ing: [['apple', 1]], steps: ['Wash it and go.'] },
+  { id: 's-crackerpb', name: 'Crackers and peanut butter', type: 's', time: 2, tags: ['nocook', 'fav'], main: 'plant',
+    ing: [['crackers', 6], ['pb', 1]], steps: ['Count out 6 crackers and spread them with a level tablespoon of peanut butter.'] },
+  { id: 's-pbtoast', name: 'Peanut butter toast', type: 's', time: 3, tags: ['pre', 'fav'], main: 'plant',
+    ing: [['bread', 1], ['pb', 1]], steps: ['Toast the bread and spread it with a level tablespoon of peanut butter.'] },
+  { id: 's-pbyogurt', name: 'Peanut butter yogurt bowl', type: 's', time: 2, tags: ['nocook', 'fav'], main: 'plant',
+    ing: [['soyyogurt', 1], ['pb', 1], ['blueberries', 0.25]], steps: ['Stir the peanut butter into the yogurt and top with blueberries.'] },
+  { id: 's-chips', name: 'Chips, a measured bowl', type: 's', time: 1, tags: ['nocook', 'fav', 'treat'], main: 'plant',
+    ing: [['chips', 1]], steps: ['Put 1 oz in a bowl, about 15 chips, and put the bag away before you sit down.'] },
   { id: 's-shake', name: 'Protein shake and an apple', type: 's', time: 2, tags: ['post', 'nocook'], main: 'plant',
     ing: [['protein', 1], ['apple', 1]], steps: ['Shake one scoop with cold water. Apple on the side.'] },
   { id: 's-ricecake', name: 'Dates and rice cakes', type: 's', time: 2, tags: ['pre', 'nocook'], main: 'plant',
     ing: [['dates', 2], ['ricecake', 2]], steps: ['Fast fuel 30 to 60 minutes before training or a game.'] },
   { id: 's-edamame', name: 'Sea-salt edamame', type: 's', time: 4, tags: [], main: 'plant',
     ing: [['edamame', 1]], steps: ['Microwave from frozen for 3 minutes and salt.'] },
-  { id: 's-almonds', name: 'Almonds and an apple', type: 's', time: 1, tags: ['nocook'], main: 'plant',
+  { id: 's-almonds', name: 'Almonds and an apple', type: 's', time: 1, tags: ['nocook', 'fav'], main: 'plant',
     ing: [['almonds', 1], ['apple', 1]], steps: ['Bag the almonds in 1-oz portions on Sunday.'] },
-  { id: 's-tuna', name: 'Tuna on rice cakes', type: 's', time: 3, tags: ['nocook', 'tuna'], main: 'tuna',
+  { id: 's-tuna', off: 1, name: 'Tuna on rice cakes', type: 's', time: 3, tags: ['nocook'], main: 'tuna',
     ing: [['tuna', 1], ['ricecake', 2], ['lemon', 0.25]], steps: ['Drain the tuna, season with lemon and pepper, pile onto rice cakes.'] },
   { id: 's-soyshake', name: 'Soy milk protein shake', type: 's', time: 2, tags: ['nocook'], main: 'plant',
     ing: [['soymilk', 1], ['protein', 1]], steps: ['Shake one scoop with cold soy milk.'] },
@@ -261,9 +288,9 @@ const MEAL_ROWS = [
     ing: [['crunchy', 1.5]], steps: ['A desk-drawer snack. Portion out a handful and a half.'] },
   { id: 's-yogurt', name: 'Soy yogurt with blueberries and chia', type: 's', time: 2, tags: ['nocook'], main: 'plant',
     ing: [['soyyogurt', 1], ['blueberries', 0.5], ['chia', 1]], steps: ['Stir together. Thawed frozen blueberries work.'] },
-  { id: 's-lox', name: 'Smoked salmon cucumber bites', type: 's', time: 3, tags: ['nocook'], main: 'salmon',
+  { id: 's-lox', off: 1, name: 'Smoked salmon cucumber bites', type: 's', time: 3, tags: ['nocook'], main: 'salmon',
     ing: [['smoked', 2], ['cucumber', 0.5], ['hummus', 1]], steps: ['Top cucumber rounds with hummus and smoked salmon.'] },
-  { id: 's-loxcake', name: 'Smoked salmon rice cakes', type: 's', time: 3, tags: ['nocook'], main: 'salmon',
+  { id: 's-loxcake', off: 1, name: 'Smoked salmon rice cakes', type: 's', time: 3, tags: ['nocook'], main: 'salmon',
     ing: [['smoked', 3], ['ricecake', 2], ['cucumber', 0.25]], steps: ['Top the rice cakes with cucumber slices and smoked salmon. Black pepper on top.'] },
   { id: 's-tofubites', name: 'Baked tofu bites', type: 's', time: 20, tags: [], main: 'tofu',
     ing: [['tofu', 5], ['soysauce', 0.5], ['sesameoil', 0.5]], steps: ['Cube the tofu, toss with soy sauce and sesame oil, and bake at 425°F for 15 minutes.', 'Make a tray on Sunday. They keep 4 days and travel well.'] },
@@ -286,7 +313,8 @@ for (const m of MEAL_ROWS) {
   MEALS[m.id] = m;
 }
 const TYPE_NAME = { b: 'Breakfast', l: 'Lunch', d: 'Dinner', s: 'Snack' };
-const mealsOf = (type) => MEAL_ROWS.filter((m) => m.type === type);
+// Meals marked off are no longer offered or filled in. They stay in MEALS so that days already logged keep their name and numbers.
+const mealsOf = (type) => MEAL_ROWS.filter((m) => m.type === type && !m.off);
 const hasTag = (m, t) => m.tags.includes(t);
 
 // ---------- dates (local time, ISO yyyy-mm-dd strings) ----------
@@ -372,6 +400,7 @@ function itemInfo(item, S) {
     const lv = HOME_LEVELS[item.lvl] || HOME_LEVELS.typical;
     return { name: 'Home dinner', k: Math.round(S.homeK * lv[0]), p: Math.round(S.homeP * lv[1]), home: true, lvl: item.lvl || 'typical' };
   }
+  if (item.id === 'own') return { name: item.n || 'My own', k: Math.round(item.k || 0), p: Math.round(item.p || 0), own: true }; // typed in by hand
   const m = MEALS[item.id];
   if (!m) return { name: 'Removed meal', k: 0, p: 0 };
   const s = item.s || 1;
@@ -411,26 +440,30 @@ function mulberry32(a) {
 function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 function shuffled(arr, rng) { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
-// ---------- week generator ----------
+// ---------- suggestions ----------
+const isPowder = (m) => m.ing.some((x) => x[0] === 'protein');
+const autoSnacks = () => mealsOf('s').filter((m) => !hasTag(m, 'treat')); // treats are yours to pick, never filled in
+const FAV = 30; // how much a favorite is preferred when two snacks fit about equally well
 // Builds a suggested week: two smoothies rotating on weekdays, packed lunches cooked in
 // batches of up to three days, home dinners except on cook nights, snacks sized to the target.
-const TUNA_CAP = 3; // servings of canned tuna a week
-function genWeek(mon, S, seed, trainingOf) {
+// It is only used by fillPlans, when you ask for what is still empty to be filled in.
+// avoid: ids already picked that week, which are suggested last.
+function genWeek(mon, S, seed, trainingOf, avoid) {
   const rng = mulberry32(hashStr(mon + '#' + (seed || 0)));
   const T = targetsOf(S);
   const dates = [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(mon, i));
   const isTr = (i) => (trainingOf ? trainingOf(dates[i]) : S.trainDays.includes(i));
   const tgt = (i) => (isTr(i) ? T.train : T.rest);
-  let tuna = 0;
-  const tunaOk = (m, n) => !hasTag(m, 'tuna') || tuna + n <= TUNA_CAP;
+  const later = (pool) => (avoid && avoid.size ? pool.filter((m) => !avoid.has(m.id)).concat(pool.filter((m) => avoid.has(m.id))) : pool);
+  const favFirst = (pool) => { const f = pool.find((m) => hasTag(m, 'fav')); return f ? [f].concat(pool.filter((m) => m !== f)) : pool; };
 
   // breakfast
-  const smoothies = shuffled(mealsOf('b').filter((m) => hasTag(m, 'smoothie') && !hasTag(m, 'kid')), rng);
-  const slow = shuffled(mealsOf('b').filter((m) => !hasTag(m, 'smoothie') && !hasTag(m, 'kid')), rng);
+  const smoothies = later(shuffled(mealsOf('b').filter((m) => hasTag(m, 'smoothie') && !hasTag(m, 'kid')), rng));
+  const slow = later(shuffled(mealsOf('b').filter((m) => !hasTag(m, 'smoothie') && !hasTag(m, 'kid')), rng));
   const A = smoothies[0], B = smoothies[1];
   const bfast = [A, B, A, B, A, slow[0], B].map((m) => m.id);
   if (S.kidWeekend) { // its own random stream, so turning this on or off leaves the rest of the week alone
-    const kid = shuffled(mealsOf('b').filter((m) => hasTag(m, 'kid')), mulberry32(hashStr(mon + '#' + (seed || 0) + '#kid')));
+    const kid = later(shuffled(mealsOf('b').filter((m) => hasTag(m, 'kid')), mulberry32(hashStr(mon + '#' + (seed || 0) + '#kid'))));
     if (kid.length > 1) { bfast[5] = kid[0].id; bfast[6] = kid[1].id; }
   }
 
@@ -441,31 +474,29 @@ function genWeek(mon, S, seed, trainingOf) {
     const last = chunks[chunks.length - 1];
     if (last && last.length < 3 && d === last[last.length - 1] + 1) last.push(d); else chunks.push([d]);
   }
-  const batchPool = shuffled(mealsOf('l').filter((m) => hasTag(m, 'batch')), rng);
+  const batchPool = later(shuffled(mealsOf('l').filter((m) => hasTag(m, 'batch')), rng));
   const lunch = new Array(7).fill(null);
   const batches = [];
   const usedMains = [];
   const usedLunch = new Set();
   for (const ch of chunks) {
-    let pick = batchPool.find((m) => !usedLunch.has(m.id) && m.keeps >= ch.length && tunaOk(m, ch.length) && !usedMains.includes(m.main))
-      || batchPool.find((m) => !usedLunch.has(m.id) && m.keeps >= ch.length && tunaOk(m, ch.length))
+    const pick = batchPool.find((m) => !usedLunch.has(m.id) && m.keeps >= ch.length && !usedMains.includes(m.main))
+      || batchPool.find((m) => !usedLunch.has(m.id) && m.keeps >= ch.length)
       || batchPool[0];
     usedLunch.add(pick.id); usedMains.push(pick.main);
-    if (hasTag(pick, 'tuna')) tuna += ch.length;
     for (const d of ch) lunch[d] = pick.id;
     batches.push({ id: pick.id, days: ch.slice() });
   }
-  const quickPool = shuffled(mealsOf('l').filter((m) => hasTag(m, 'assemble') || hasTag(m, 'nocook')), rng);
+  const quickPool = later(shuffled(mealsOf('l').filter((m) => hasTag(m, 'assemble') || hasTag(m, 'nocook')), rng));
   for (let i = 0; i < 7; i++) {
     if (lunch[i]) continue;
-    const pick = quickPool.find((m) => !usedLunch.has(m.id) && tunaOk(m, 1)) || quickPool[0];
+    const pick = quickPool.find((m) => !usedLunch.has(m.id)) || quickPool[0];
     usedLunch.add(pick.id);
-    if (hasTag(pick, 'tuna')) tuna += 1;
     lunch[i] = pick.id;
   }
 
   // dinner
-  const dinPool = shuffled(mealsOf('d'), rng);
+  const dinPool = later(favFirst(shuffled(mealsOf('d'), rng)));
   const usedDin = new Set();
   const dinner = dates.map((_, i) => {
     if (!S.cookDays.includes(i)) return { id: 'home', lvl: 'typical' };
@@ -496,13 +527,10 @@ function genWeek(mon, S, seed, trainingOf) {
   }
 
   // snacks, then small adjustments to dinner
-  const pre = mealsOf('s').filter((m) => hasTag(m, 'pre'));
-  const post = mealsOf('s').filter((m) => hasTag(m, 'post'));
-  const allSn = mealsOf('s');
-  const isPowder = (m) => m.ing.some((x) => x[0] === 'protein');
-  const tunaAfterLunch = tuna;
+  const allSn = autoSnacks();
+  const pre = allSn.filter((m) => hasTag(m, 'pre'));
+  const post = allSn.filter((m) => hasTag(m, 'post'));
   const build = () => {
-    tuna = tunaAfterLunch;
     const rng2 = mulberry32(hashStr(mon + '#' + (seed || 0) + '#snacks'));
     const used = {};
     const days = {}, under = [];
@@ -518,10 +546,10 @@ function genWeek(mon, S, seed, trainingOf) {
         return sn.reduce((a, m) => ({ k: a.k + m.k, p: a.p + m.p }),
           { k: base.k + Math.round(lun.k * lunchSize[i]) + din.k, p: base.p + Math.round(lun.p * lunchSize[i]) + din.p });
       };
-      const canAdd = (m) => !sn.includes(m) && tunaOk(m, 1);
+      const canAdd = (m) => !sn.includes(m);
       const powderMax = isPowder(base) ? 1 : 2; // a smoothie breakfast already carries one scoop
-      const add = (m) => { sn.push(m); used[m.id] = (used[m.id] || 0) + 1; if (hasTag(m, 'tuna')) tuna += 1; };
-      const drop = (m) => { sn.splice(sn.indexOf(m), 1); used[m.id] -= 1; if (hasTag(m, 'tuna')) tuna -= 1; };
+      const add = (m) => { sn.push(m); used[m.id] = (used[m.id] || 0) + 1; };
+      const drop = (m) => { sn.splice(sn.indexOf(m), 1); used[m.id] -= 1; };
       const leastUsed = (pool) => shuffled(pool, rng2).sort((a, b) => (used[a.id] || 0) - (used[b.id] || 0))[0];
       if (isTr(i)) { add(leastUsed(pre)); add(leastUsed(post)); }
       let guard = 0;
@@ -531,7 +559,7 @@ function genWeek(mon, S, seed, trainingOf) {
         const hasPowder = sn.filter(isPowder).length >= powderMax;
         const timed = (m) => !isTr(i) && (hasTag(m, 'pre') || hasTag(m, 'post'));
         const repeat = (m) => m.main !== 'plant' && (m.main === lun.main || (MEALS[dItem.id] && MEALS[dItem.id].main === m.main));
-        const score = (m) => Math.abs(gap - m.k) - (pgap > 0 ? m.p * 3 : 0) + 45 * (used[m.id] || 0) + (hasPowder && isPowder(m) ? 150 : 0) + (timed(m) ? 220 : 0) + (repeat(m) ? 90 : 0);
+        const score = (m) => Math.abs(gap - m.k) - (pgap > 0 ? m.p * 3 : 0) + 45 * (used[m.id] || 0) + (hasPowder && isPowder(m) ? 150 : 0) + (timed(m) ? 220 : 0) + (repeat(m) ? 90 : 0) - (hasTag(m, 'fav') ? FAV : 0);
         const cands = shuffled(allSn.filter(canAdd), rng2).sort((a, b) => score(a) - score(b));
         if (!cands.length) break;
         add(cands[0]);
@@ -585,41 +613,63 @@ function genWeek(mon, S, seed, trainingOf) {
   return { days: res.days, batches: groups.filter((g) => g.batch).map((g) => ({ id: g.id, s: g.s, days: g.days.map((d) => dates[d]) })) };
 }
 
-// Re-size one day's snacks after its target changes (training switched on or off). Eaten snacks stay.
-function refitSnacks(plan, target, training, S, T) {
-  const items = (plan.sn || []).filter((x) => MEALS[x.id]);
-  const byMeal = new Map(items.map((x) => [MEALS[x.id], x]));
-  const sn = items.map((x) => MEALS[x.id]);
-  const locked = (m) => byMeal.has(m) && byMeal.get(m).done;
+// Add snacks to one day until it reaches its target. Everything already on the day stays as it is.
+// used: how often each snack is already on the week, so the same one is not suggested every day.
+function fillSnacks(plan, target, training, S, T, used, rng) {
+  const sn = (plan.sn || []).slice();
+  used = used || {};
   let fixedK = 0, fixedP = 0;
   for (const slot of ['b', 'l', 'd']) { const info = itemInfo(plan[slot], S); if (info) { fixedK += info.k; fixedP += info.p; } }
-  const sum = () => sn.reduce((a, m) => ({ k: a.k + m.k, p: a.p + m.p }), { k: fixedK, p: fixedP });
-  const isPowder = (m) => m.ing.some((x) => x[0] === 'protein');
-  const pool = mealsOf('s');
-  const free = (m) => !sn.includes(m);
-  if (training) {
-    if (!sn.some((m) => hasTag(m, 'pre'))) sn.push(pool.find((m) => hasTag(m, 'pre') && free(m)));
-    if (!sn.some((m) => hasTag(m, 'post'))) sn.push(pool.find((m) => hasTag(m, 'post') && free(m)));
-  }
+  const sum = () => sn.reduce((a, x) => { const i = itemInfo(x, S); return { k: a.k + i.k, p: a.p + i.p }; }, { k: fixedK, p: fixedP });
+  const mealOf = (x) => MEALS[x.id];
+  const has = (f) => sn.some((x) => mealOf(x) && f(mealOf(x)));
+  const base = plan.b && MEALS[plan.b.id];
+  const powderMax = base && isPowder(base) ? 1 : 2;
+  const pool = autoSnacks();
   let guard = 0;
   while (sum().k < target * 0.96 && sn.length < 4 && guard++ < 8) {
-    const t = sum(), gap = target - t.k, pgap = T.protein - t.p, hasPowder = sn.some(isPowder);
-    const timed = (m) => !training && (hasTag(m, 'pre') || hasTag(m, 'post'));
-    const score = (m) => Math.abs(gap - m.k) - (pgap > 0 ? m.p * 3 : 0) + (hasPowder && isPowder(m) ? 150 : 0) + (hasTag(m, 'tuna') ? 40 : 0) + (timed(m) ? 220 : 0);
-    const c = pool.filter(free).sort((a, b) => score(a) - score(b))[0];
+    const t = sum(), gap = target - t.k, pgap = T.protein - t.p;
+    const hasPowder = sn.filter((x) => mealOf(x) && isPowder(mealOf(x))).length >= powderMax;
+    const timed = (m) => (hasTag(m, 'pre') || hasTag(m, 'post')) && !training;
+    const wanted = (m) => training && ((hasTag(m, 'pre') && !has((y) => hasTag(y, 'pre'))) || (hasTag(m, 'post') && !has((y) => hasTag(y, 'post'))));
+    const score = (m) => Math.abs(gap - m.k) - (pgap > 0 ? m.p * 3 : 0) + 45 * (used[m.id] || 0) + (hasPowder && isPowder(m) ? 150 : 0) + (timed(m) ? 220 : 0) - (wanted(m) ? 60 : 0) - (hasTag(m, 'fav') ? FAV : 0);
+    const free = pool.filter((m) => !sn.some((x) => x.id === m.id) && m.k <= gap + target * 0.04);
+    const c = (rng ? shuffled(free, rng) : free).sort((a, b) => score(a) - score(b))[0];
     if (!c) break;
-    sn.push(c);
+    sn.push({ id: c.id, s: 1 }); used[c.id] = (used[c.id] || 0) + 1;
   }
-  guard = 0;
-  while (sum().k > target * 1.05 && guard++ < 8) {
-    const t = sum();
-    const loose = sn.filter((m) => !locked(m));
-    if (!loose.length) break;
-    const worst = loose.sort((a, b) => Math.abs(target - (t.k - a.k)) - Math.abs(target - (t.k - b.k)))[0];
-    sn.splice(sn.indexOf(worst), 1);
-  }
-  plan.sn = sn.map((m) => byMeal.get(m) || { id: m.id, s: 1 });
+  plan.sn = sn;
   return plan;
+}
+
+// "Fill the rest": suggestions for what is still empty on the given dates of one week.
+// planOf(date) gives what is already chosen and is never changed: only empty meals are filled, and snacks are
+// only added while the day is under its target. extraOf(date) is the calories already logged by hand.
+// Returns { date: plan } for the days that changed.
+function fillPlans(mon, S, seed, planOf, trainingOf, dates, extraOf) {
+  const T = targetsOf(S), week = [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(mon, i));
+  const copy = (o) => JSON.parse(JSON.stringify(o || {}));
+  const avoid = new Set(), used = {};
+  for (const d of week) for (const r of planRows(planOf(d), S)) { avoid.add(r.item.id); if (r.slot === 's') used[r.item.id] = (used[r.item.id] || 0) + 1; }
+  const tr = (d) => (trainingOf ? !!trainingOf(d) : S.trainDays.includes(dowOf(d)));
+  const draft = genWeek(mon, S, seed, tr, avoid).days;
+  const rng = mulberry32(hashStr(mon + '#' + (seed || 0) + '#fill'));
+  const out = {};
+  for (const d of dates) {
+    const g = draft[d]; if (!g) continue;
+    const p = copy(planOf(d)); p.sn = p.sn || [];
+    const ex = extraOf ? extraOf(d) || 0 : 0, target = Math.max(0, (tr(d) ? T.train : T.rest) - ex);
+    const before = JSON.stringify(p);
+    if (!p.b && !p.l && !p.d && !p.sn.length && !ex) { // an empty day takes the whole suggestion, which is already balanced
+      Object.assign(p, copy(g));
+      for (const x of p.sn) used[x.id] = (used[x.id] || 0) + 1;
+    } else {
+      for (const slot of ['b', 'l', 'd']) if (!p[slot]) p[slot] = g[slot].id === 'home' ? { id: 'home', lvl: 'typical' } : { id: g[slot].id, s: 1 };
+    }
+    fillSnacks(p, target, tr(d), S, T, used, rng);
+    if (JSON.stringify(p) !== before) out[d] = p;
+  }
+  return out;
 }
 
 // Batches as they stand in the final plans (after any edits): runs of the same lunch on consecutive days.
@@ -696,6 +746,6 @@ function ingLine(key, q) {
 }
 function sizeLabel(s) { return s && s !== 1 ? '× ' + fmtNum(s) : ''; }
 
-return { ING, MEALS, MEAL_ROWS, SECTIONS, TYPE_NAME, ACTIVITY, HOME_LEVELS, DEFAULT_SETTINGS, withDefaults, targetsOf, tableOf, itemInfo, planRows, dayTotals, dayStatus, genWeek, refitSnacks, lunchBatches, groceryList, fmtInt, fmtNum, fmtQty, ingLine, mealsOf, hasTag };
+return { ING, MEALS, MEAL_ROWS, SECTIONS, TYPE_NAME, ACTIVITY, HOME_LEVELS, DEFAULT_SETTINGS, withDefaults, targetsOf, tableOf, itemInfo, planRows, dayTotals, dayStatus, genWeek, fillSnacks, fillPlans, lunchBatches, groceryList, fmtInt, fmtNum, fmtQty, ingLine, mealsOf, hasTag };
 })();
 if (typeof module !== "undefined") module.exports = K;

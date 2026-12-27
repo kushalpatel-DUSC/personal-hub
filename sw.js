@@ -1,6 +1,6 @@
 /* Lets the app open without a signal. Every request tries the network first, so an update shows up on the next visit,
    and falls back to the copy kept on the device. Nothing the person enters passes through here: entries live in the browser's own storage, and sync requests are left alone. */
-const CACHE = "hub-6";
+const CACHE = "hub-7";
 const SHELL = ["./", "style.css", "look.js", "engine.js", "icons.js", "store.js", "guides.js", "meals-core.js", "meals.js", "life.js", "extras.js", "todo.js", "app.js", "site.js", "sync.js", "games.json", "pickup.json", "manifest.webmanifest", "icon-192.png", "apple-touch-icon.png"];
 self.addEventListener("install", e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).catch(() => {})); });
 self.addEventListener("activate", e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));

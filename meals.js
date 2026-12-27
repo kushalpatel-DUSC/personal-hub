@@ -1,63 +1,81 @@
 /* Meals inside the app: the day's meals on Today, the Meals tab (week plan, recipes, groceries) and the meal sheets.
-   Saved documents: "food" holds the meal numbers, "w-<monday>" holds one week: its shuffle seed, grocery ticks and
-   only the days that were changed or eaten from. Untouched days show the suggested plan. */
+   Saved documents: "food" holds the meal numbers, "w-<monday>" holds one week: its grocery ticks and the days with
+   something picked or eaten. You choose each meal: a day stays empty until you pick, or ask for the rest to be filled in. */
 const Meals = c => {
   const { $, esc, ic, I, TICK, nice, E, head, open, close, toast, copy } = c, D = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   const clone = o => JSON.parse(JSON.stringify(o)), fi = K.fmtInt, num = (id, lo, hi) => Math.min(hi, Math.max(lo, +$(id).value || 0));
   const SLOT = { b: "Breakfast", l: "Lunch", d: "Dinner", s: "Snack" }, SI = { b: "glass", l: "bag", d: "pot", s: "leaf" }, GROUP = { am: ["b"], day: ["l", "s"], pm: ["d"] };
-  let mv = "week", mw = null, mf = "d", pall = false, sn = 1, dk = "", memo = new Map(), sk = "", Sv = null;
+  let mv = "week", mw = null, mf = "d", pall = false, sn = 1, dk = "", sk = "", Sv = null;
 
   /* ----- reading ----- */
   const on = () => !!Store.docs.food;
-  const S = () => { const k = JSON.stringify(Store.docs.food || 0); if (k !== sk) { sk = k; memo.clear(); Sv = K.withDefaults(Store.docs.food); } return Sv; };
-  const once = (k, f) => { S(); if (!memo.has(k)) memo.set(k, f()); return memo.get(k); };
+  const S = () => { const k = JSON.stringify(Store.docs.food || 0); if (k !== sk) { sk = k; Sv = K.withDefaults(Store.docs.food); } return Sv; };
   const wk = mon => Store.docs["w-" + mon] || {};
   const rec = d => wk(E.monday(d)).days?.[d] || {};
   // A day is a training day if you said so, if Workout is ticked, or if it is one of your usual training days.
   const worked = d => c.H.some(h => /work ?out|gym|lift/i.test(h.name) && c.log(d)?.[h.id] === 1);
   const defTr = d => S().trainDays.includes(E.dow(d));
   const trOf = d => { const x = rec(d); return typeof x.tr === "boolean" ? x.tr : worked(d) || defTr(d); };
-  // The saved plan for a day, or the suggestion for that week until something is changed.
-  const planOf = d => {
-    const x = rec(d); if (x.plan) return x.plan;
-    const mon = E.monday(d), seed = wk(mon).seed || 0, draft = once("g" + mon + seed, () => K.genWeek(mon, S(), seed)).days[d], tr = trOf(d);
-    if (tr === defTr(d)) return draft;
-    return once("t" + d + tr + seed, () => { const T = K.targetsOf(S()); return K.refitSnacks(clone(draft), tr ? T.train : T.rest, tr, S(), T); });
+  // What is picked for a day. Nothing is there until you pick it or ask for the rest to be filled in.
+  // A meal that has since left the recipes only stays where it was already eaten.
+  const live = it => !!it && (it.id === "home" || it.id === "own" || !!it.done || (!!K.MEALS[it.id] && !K.MEALS[it.id].off));
+  const planOf = d => { const p = rec(d).plan || {}, o = { sn: (p.sn || []).filter(live) }; for (const k of ["b", "l", "d"]) if (live(p[k])) o[k] = p[k]; return o; };
+  const exK = d => (rec(d).extra || []).reduce((a, x) => a + (x.k || 0), 0);
+  const view = d => {
+    const x = rec(d), plan = planOf(d), T = K.targetsOf(S()), training = trOf(d), target = training ? T.train : T.rest, tot = K.dayTotals(plan, x.extra, S());
+    const open = ["b", "l", "d"].filter(k => !plan[k]).length, none = open === 3 && !plan.sn.length && !(x.extra || []).length;
+    return { x, plan, T, training, target, tot, open, none, status: none ? { key: "empty", text: "Nothing picked" } : open && d >= c.T ? { key: "part", text: open + " to pick" } : K.dayStatus(tot, target, T.protein) };
   };
-  const view = d => { const x = rec(d), plan = planOf(d), T = K.targetsOf(S()), training = trOf(d), target = training ? T.train : T.rest, tot = K.dayTotals(plan, x.extra, S()); return { x, plan, T, training, target, tot, status: K.dayStatus(tot, target, T.protein) }; };
   const at = x => { const [d, slot, i] = String(x).split("|"); return { d, slot, i: +i }; };
   const itemAt = (p, slot, i) => (slot === "s" ? (p.sn || [])[i] : p[slot]);
   const week = mon => [0, 1, 2, 3, 4, 5, 6].map(i => E.add(mon, i));
   const span = ds => (ds.length > 1 ? D[E.dow(ds[0])] + " to " + D[E.dow(ds[ds.length - 1])] : D[E.dow(ds[0])]);
   const batchAt = d => K.lunchBatches([-4, -3, -2, -1, 0, 1, 2, 3, 4].map(i => E.add(d, i)), planOf).find(b => b.days.includes(d)) || null;
-  const meta = m => { const b = [m.time + " min"], t = x => K.hasTag(m, x); if (t("smoothie")) b.push("smoothie"); if (t("ahead")) b.push("make the night before"); if (m.type === "l") b.push(m.keeps > 1 ? "keeps " + m.keeps + " days" : "pack that morning"); if (t("nocook") && !t("smoothie") && !t("ahead")) b.push("no cooking"); if (t("pre")) b.push("before training"); if (t("post")) b.push("after training"); if (t("gf")) b.push("gluten-free, soy-free, low fructose"); if (t("kid")) b.push("kid-friendly"); return b.join(" · "); };
+  const meta = m => { const b = [m.time + " min"], t = x => K.hasTag(m, x); if (t("fav")) b.unshift("favorite"); if (t("smoothie")) b.push("smoothie"); if (t("ahead")) b.push("make the night before"); if (m.type === "l") b.push(m.keeps > 1 ? "keeps " + m.keeps + " days" : "pack that morning"); if (t("nocook") && !t("smoothie") && !t("ahead")) b.push("no cooking"); if (t("pre")) b.push("before training"); if (t("post")) b.push("after training"); if (t("gf")) b.push("gluten-free, soy-free, low fructose"); if (t("kid")) b.push("kid-friendly"); return b.join(" · "); };
+  const favs = l => l.filter(m => K.hasTag(m, "fav")).concat(l.filter(m => !K.hasTag(m, "fav")));
+  // Things typed in by hand before, newest week first, to pick again with one tap.
+  const mine = () => { const seen = new Map(), add = o => { const k = String(o?.n || "").trim().toLowerCase(); if (k && !seen.has(k)) seen.set(k, { n: String(o.n).trim(), k: Math.round(+o.k || 0), p: Math.round(+o.p || 0) }); };
+    for (const id of Object.keys(Store.docs).filter(k => /^w-\d/.test(k)).sort().reverse()) for (const d of Object.keys(Store.docs[id]?.days || {}).sort().reverse()) { const x = Store.docs[id].days[d] || {}, p = x.plan || {}; for (const it of [p.b, p.l, p.d, ...(p.sn || [])]) if (it?.id === "own") add(it); (x.extra || []).forEach(add); }
+    return [...seen.values()].slice(0, 6); };
 
   /* ----- saving ----- */
   const saveWeek = (mon, fn) => { const w = clone(wk(mon)); w.days ||= {}; fn(w); Store.push(["set", "w-" + mon, w]); };
   const editDay = (d, fn) => saveWeek(E.monday(d), w => fn(w.days[d] ||= {}));
-  const withPlan = (d, fn) => { const p = clone(planOf(d)); editDay(d, x => { x.plan ||= p; fn(x.plan, x); }); };
-  // Snacks are re-sized around what is fixed: the three meals and anything logged by hand.
-  const refit = (d, p, tr) => { const T = K.targetsOf(S()), ex = (rec(d).extra || []).reduce((a, x) => a + (x.k || 0), 0); K.refitSnacks(p, Math.max(0, (tr ? T.train : T.rest) - ex), tr, S(), T); };
+  const withPlan = (d, fn) => { const p = clone(planOf(d)); editDay(d, x => { x.plan = p; fn(x.plan, x); }); };
+  const put = (p, slot, i, it) => { if (slot === "s") { p.sn ||= []; if (i < 0 || !p.sn[i]) p.sn.push(it); else p.sn[i] = it; } else p[slot] = it; };
+  // Snacks are only ever added, up to the target, around what is already picked and anything logged by hand.
+  const fit = (d, p, tr) => { const T = K.targetsOf(S()); return K.fillSnacks(p, Math.max(0, (tr ? T.train : T.rest) - exK(d)), tr, S(), T); };
+  const roomy = d => { const v = view(d); return v.open > 0 || (v.status.key === "under" && v.plan.sn.length < 4); };
+  // "Fill the rest": suggestions for what is still empty, from today on. What you picked is left alone.
+  function fill(ds) {
+    ds = ds.filter(d => d >= c.T); if (!ds.length) return;
+    const mon = E.monday(ds[0]), was = clone(wk(mon)), seed = (was.seed || 0) + 1, out = K.fillPlans(mon, S(), seed, planOf, trOf, ds, exK), n = Object.keys(out).length;
+    if (!n) return toast("Nothing left to fill");
+    saveWeek(mon, w => { w.seed = seed; for (const d in out) (w.days[d] ||= {}).plan = out[d]; });
+    toast((n > 1 ? `Filled ${n} days` : "Filled") + ". Swap or remove anything you don't want.", () => Store.push(["set", "w-" + mon, { ...was, days: was.days || {}, seed }]));
+  }
 
   /* ----- Today ----- */
   const bar = (v, plan, max) => `<i class="bar" style="--w:${Math.min(100, v / max * 100).toFixed(1)}%;--p:${Math.min(100, plan / max * 100).toFixed(1)}%"></i>`;
   function fuel(d) {
     if (!on()) return "";
-    const v = view(d), k = v.status.key, gap = Math.abs(v.target - v.tot.k), sn = v.plan.sn || [], can = k === "under" ? sn.length < 4 : k === "over" && sn.some(x => !x.done);
-    const say = k === "under" ? `This day's plan is ${fi(gap)} cal under your target.` : k === "over" ? `This day's plan is ${fi(gap)} cal over your target.` : k === "lowp" ? "This day's plan is low on protein. A shake or tuna snack would close the gap." : "";
+    const v = view(d), k = v.status.key, gap = Math.abs(v.target - v.tot.k), soon = d >= c.T;
+    const say = v.none ? (soon ? "Nothing picked for this day yet." : "") : k === "part" ? `${v.open === 1 ? "One meal" : v.open + " meals"} still to pick.` : k === "under" ? `This day's plan is ${fi(gap)} cal under your target.` : k === "over" ? `This day's plan is ${fi(gap)} cal over your target.` : k === "lowp" ? "This day's plan is low on protein. A protein shake or a yogurt bowl would close the gap." : "";
+    const btn = soon && (v.none || k === "part") ? `<button class="btn q" data-a="mfill" data-d="${d}">Fill the rest</button>` : k === "under" && v.plan.sn.length < 4 ? `<button class="btn q" data-a="mfit" data-d="${d}">Add snacks to fit</button>` : "";
     return `<section class="fuel" aria-label="Calories and protein"><div class="row"><p class="lb g">${v.training ? "Training day" : "Rest day"} fuel</p><button class="lnk sm" data-a="mtrain" data-d="${d}" data-v="${v.training ? 0 : 1}">Make it a ${v.training ? "rest" : "training"} day</button></div>
     <div class="fm"><div><b>${fi(v.tot.ek)}</b><span class="sm mut"> of ${fi(v.target)} cal</span>${bar(v.tot.ek, v.tot.k, Math.max(v.target, v.tot.k, 1))}</div><div><b>${v.tot.ep}</b><span class="sm mut"> of ${v.T.protein} g protein</span>${bar(v.tot.ep, v.tot.p, Math.max(v.T.protein, v.tot.p, 1))}</div></div>
-    ${say ? `<div class="row" style="margin-top:12px"><p class="sm g">${say}</p>${can ? `<button class="btn q" data-a="mfit" data-d="${d}">Fit snacks</button>` : ""}</div>` : ""}${S().example ? `<p class="sm mut" style="margin-top:10px">These targets use example numbers. <button class="lnk" data-a="open" data-k="msetup">Set yours</button></p>` : ""}</section>`;
+    ${say ? `<div class="row" style="margin-top:12px"><p class="sm g">${say}</p>${btn}</div>` : ""}${S().example ? `<p class="sm mut" style="margin-top:10px">These targets use example numbers. <button class="lnk" data-a="open" data-k="msetup">Set yours</button></p>` : ""}</section>`;
   }
   const row = (d, r) => {
     const done = !!r.item.done, x = `${d}|${r.slot}|${r.idx}`, home = r.info.home, lab = SLOT[r.slot] + (r.info.s && r.info.s !== 1 ? ", " + K.fmtQty(r.info.s) + " × portion" : "");
     return `<div class="hb ml${done ? " done" : ""}"><button class="t" data-a="eat" data-x="${x}" role="checkbox" aria-checked="${done}"><span class="chk"><span class="hi">${ic(ICONS[home ? "cutlery" : SI[r.slot]])}</span><span class="tk">${TICK}</span></span><span><span class="nm">${esc(r.info.name)}</span><span class="sm mut">${lab} · ${fi(r.info.k)} cal${home ? " est." : ""} · ${r.info.p} g protein</span></span></button><button class="ico more" data-a="open" data-k="meal" data-x="${x}" aria-label="Recipe and options for ${esc(r.info.name)}">${I.more}</button></div>`;
   };
+  const blank = (d, slot) => `<div class="hb ml em"><button class="t" data-a="open" data-k="mpick" data-x="${d}|${slot}|0"><span class="chk"><span class="hi">${ic(ICONS[SI[slot]])}</span></span><span><span class="nm">Choose ${SLOT[slot].toLowerCase()}</span><span class="sm mut">Nothing picked yet</span></span></button></div>`;
   // Meal rows for one part of the day on Today: breakfast in the morning, lunch and snacks during the day, dinner in the evening.
   function rows(d, when) {
     if (!on()) return "";
-    const v = view(d);
-    let h = K.planRows(v.plan, S()).filter(r => GROUP[when].includes(r.slot)).map(r => row(d, r)).join("");
+    const v = view(d), rs = K.planRows(v.plan, S());
+    let h = GROUP[when].map(slot => { const l = rs.filter(r => r.slot === slot); return l.length ? l.map(r => row(d, r)).join("") : slot === "s" ? "" : blank(d, slot); }).join("");
     if (when === "day") h += (v.x.extra || []).map((x, i) => `<div class="hb ml done"><div class="t"><span class="chk"><span class="tk" style="display:block">${TICK}</span></span><span><span class="nm">${esc(x.n)}</span><span class="sm mut">Added · ${fi(x.k || 0)} cal · ${x.p || 0} g protein</span></span></div><button class="ico more" data-a="mdelx" data-d="${d}" data-i="${i}" aria-label="Remove ${esc(x.n)}">${I.x}</button></div>`).join("");
     return h;
   }
@@ -83,21 +101,24 @@ const Meals = c => {
     let body = "";
     if (mv === "week") {
       const bs = K.lunchBatches(dates, planOf).filter(b => b.days.length > 1 && K.MEALS[b.id]);
-      body = (bs.length ? `<div class="note"><b>Lunch prep</b><ul class="jobs">${bs.map(b => `<li>Cook ${b.days.length} lunches of ${esc(K.MEALS[b.id].name.toLowerCase())} for ${span(b.days)}.</li>`).join("")}</ul></div>` : "") + dates.map(d => {
-        const v = view(d);
+      const line = (d, r) => `<button class="li pk" data-a="open" data-k="meal" data-x="${d}|${r.slot}|${r.idx}"><span class="sl">${SLOT[r.slot]}</span><span class="g">${esc(r.info.name)}</span><span class="mut sm">${fi(r.info.k)}</span></button>`;
+      const pick = (d, k) => `<button class="li pk" data-a="open" data-k="mpick" data-x="${d}|${k}|0"><span class="sl">${SLOT[k]}</span><span class="g mut">Choose</span><span class="mut sm">+</span></button>`;
+      body = `<div class="pad row" style="padding-top:8px;padding-bottom:10px"><p class="sm mut g">You choose each meal. Tap a slot to pick one.</p>${dates.some(d => d >= c.T && roomy(d)) ? `<button class="btn q" data-a="mfillw">Fill the rest for me</button>` : ""}</div>` +
+        (bs.length ? `<div class="note"><b>Lunch prep</b><ul class="jobs">${bs.map(b => `<li>Cook ${b.days.length} lunches of ${esc(K.MEALS[b.id].name.toLowerCase())} for ${span(b.days)}.</li>`).join("")}</ul></div>` : "") + dates.map(d => {
+        const v = view(d), rs = K.planRows(v.plan, S0);
         return `<div class="sec md"><div class="row"><div class="g"><h3>${nice(d)}${d === c.T ? " · today" : ""}</h3><p class="sm mut">${fi(v.tot.k)} of ${fi(v.target)} cal · ${v.tot.p} g protein</p></div><span class="pill ${v.status.key}">${v.status.text}</span></div>
-        ${K.planRows(v.plan, S0).map(r => `<button class="li pk" data-a="open" data-k="meal" data-x="${d}|${r.slot}|${r.idx}"><span class="sl">${SLOT[r.slot]}</span><span class="g">${esc(r.info.name)}</span><span class="mut sm">${fi(r.info.k)}</span></button>`).join("")}
+        ${["b", "l", "d"].map(k => { const r = rs.find(r => r.slot === k); return r ? line(d, r) : pick(d, k); }).join("")}${rs.filter(r => r.slot === "s").map(r => line(d, r)).join("")}
         <div class="chips"><button class="chip" data-a="mtrain" data-d="${d}" data-v="${v.training ? 0 : 1}" aria-pressed="${v.training}">Training day</button><button class="chip" data-a="open" data-k="mpick" data-x="${d}|s|-1">Add a snack</button></div></div>`;
-      }).join("") + `<div class="pad" style="padding-top:8px"><button class="btn q" style="width:100%" data-a="mshuf">Shuffle this week</button><p class="sm mut" style="margin-top:10px">Gives new suggestions for the days you haven't changed. Tap any meal for its recipe or to swap it.</p></div>`;
+      }).join("") + `<p class="pad sm mut" style="padding-top:8px">Tap any meal for its recipe, to swap it or to remove it. Filling in only touches what is still empty, from today on.</p>`;
     } else if (mv === "recipes") {
       body = `<div style="padding:6px 14px 12px"><div class="seg" role="group" aria-label="Kind of meal">${Object.entries(SLOT).map(([k, l]) => `<button data-a="mfilt" data-v="${k}" aria-pressed="${mf === k}">${l}${k === "s" ? "s" : ""}</button>`).join("")}</div></div>` +
-        K.mealsOf(mf).map(m => `<div class="hb ml"><button class="t" data-a="open" data-k="recipe" data-x="${m.id}"><span class="chk">${ic(ICONS[SI[m.type]])}</span><span><span class="nm">${esc(m.name)}</span><span class="sm mut">${esc(meta(m))}</span></span></button><span class="kp" style="padding:0 14px 0 6px;align-self:center"><b>${m.k}</b> cal<br>${m.p} g</span></div>`).join("");
+        favs(K.mealsOf(mf)).map(m => `<div class="hb ml"><button class="t" data-a="open" data-k="recipe" data-x="${m.id}"><span class="chk">${ic(ICONS[SI[m.type]])}</span><span><span class="nm">${esc(m.name)}</span><span class="sm mut">${esc(meta(m))}</span></span></button><span class="kp" style="padding:0 14px 0 6px;align-self:center"><b>${m.k}</b> cal<br>${m.p} g</span></div>`).join("");
     } else {
       const gl = K.groceryList(dates, planOf, S0), chk = wk(mw).chk || {}, all = gl.groups.flatMap(g => g.rows), left = all.filter(r => !chk[r.key]).length;
       const gr = (r, pantry) => `<button class="gr" data-a="mshop" data-k="${r.key}" role="checkbox" aria-checked="${!!chk[r.key]}"><span class="bx">${TICK}</span><span class="g"><b>${esc(r.name)}</b>${r.note ? `<small class="${r.flag ? "fl" : ""}">${esc(r.note)}</small>` : ""}</span><span class="kp">${pantry ? "" : `<b>${esc(r.buy)}</b>`}<small>${pantry ? "uses " : "need "}${esc(r.need)}</small></span></button>`;
-      body = `<div class="pad" style="padding-top:8px;padding-bottom:4px"><div class="row"><h2 class="g">${left} to buy</h2><button class="btn q" data-a="mcopy">Copy list</button></div><p class="sm mut" style="margin-top:6px">Built from this week's plan, lunch prep included. Cook-night dinners count for ${S0.people}${S0.kidWeekend ? ", weekend family breakfasts for " + S0.brunch : ""}.</p></div>` +
+      body = `<div class="pad" style="padding-top:8px;padding-bottom:4px"><div class="row"><h2 class="g">${left} to buy</h2><button class="btn q" data-a="mcopy">Copy list</button></div><p class="sm mut" style="margin-top:6px">Built from the meals picked for this week, lunch prep included. Cook-night dinners count for ${S0.people}${S0.kidWeekend ? ", weekend family breakfasts for " + S0.brunch : ""}.</p></div>` +
         gl.groups.map(g => `<div class="grp">${esc(g.sec)}</div>` + g.rows.map(r => gr(r)).join("")).join("") + (gl.pantry.length ? `<div class="grp">Pantry staples, check you have them</div>` + gl.pantry.map(r => gr(r, 1)).join("") : "") +
-        (all.length ? `<div class="pad" style="padding-top:10px"><button class="btn q" data-a="mclear">Untick all</button></div>` : `<p class="pad mut">Nothing to buy for this week's plan.</p>`);
+        (all.length ? `<div class="pad" style="padding-top:10px"><button class="btn q" data-a="mclear">Untick all</button></div>` : `<p class="pad mut">Nothing to buy yet. Pick meals for this week and the list builds itself.</p>`);
     }
     return hero + `<div class="sheet">${body}</div>`;
   }
@@ -121,7 +142,7 @@ const Meals = c => {
     <div class="row" style="margin-top:20px"><h3 class="g">Ingredients</h3><span class="stp"><button type="button" data-a="mn" data-n="-1" aria-label="Fewer">−</button><output class="sm">${nl}</output><button type="button" data-a="mn" data-n="1" aria-label="More">+</button></span></div>
     <ul class="ings">${m.ing.map(x => { const g = K.ING[x[0]], fl = /^(Check label|Pea or soy)/.test(g.note); return `<li>${esc(K.ingLine(x[0], x[1] * mult))}${fl ? `<small class="fl">${esc(g.note)}</small>` : ""}</li>`; }).join("")}</ul>
     <h3 style="margin-top:20px">Method</h3><ol class="steps">${m.steps.map(s => `<li>${esc(s)}</li>`).join("")}</ol>${m.tip ? `<p class="note" style="margin:14px 0 0">${esc(m.tip)}</p>` : ""}
-    ${K.hasTag(m, "kid") ? `<p class="note" style="margin:14px 0 0">Dairy-free with no eggs or meat. Uses wheat, soy, fruit or maple syrup.</p>` : ""}${K.hasTag(m, "gf") ? `<p class="note" style="margin:14px 0 0">Made without gluten, soy, honey, fruit, added sugar, onion or garlic. Buy plain fish and single-ingredient spices, and read every label. Lemon or lime is added at the table.</p>` : ""}`;
+    ${K.hasTag(m, "kid") ? `<p class="note" style="margin:14px 0 0">Dairy-free, with no eggs or meat. Uses wheat, soy, fruit or maple syrup.</p>` : ""}${K.hasTag(m, "gf") ? `<p class="note" style="margin:14px 0 0">Made without gluten, soy, honey, fruit, added sugar, onion or garlic. Buy plain fish and single-ingredient spices, and read every label. Lemon or lime is added at the table.</p>` : ""}`;
   }
   const gone = t => head(t) + '<p class="mut" style="margin-top:12px">This meal is no longer in the plan.</p>';
   const dlg = {
@@ -129,23 +150,33 @@ const Meals = c => {
       const { d, slot, i } = at(x), v = on() && view(d), it = v && itemAt(v.plan, slot, i), S0 = S(), ds = `data-x="${esc(x)}"`; if (!it) return gone("Meal");
       if (it.id === "home") {
         const info = K.itemInfo(it, S0), room = Math.max(0, v.target - (v.tot.k - info.k));
-        return head("Home dinner", "Dinner · " + nice(d)) + `<p style="margin-top:14px">Not your night to cook. There is room for about ${fi(room)} cal.</p><h3 style="margin-top:18px">How big was the plate?</h3><div class="chips">${["light", "typical", "hearty"].map(l => `<button class="chip" data-a="mhome" ${ds} data-v="${l}" aria-pressed="${(it.lvl || "typical") === l}">${K.HOME_LEVELS[l][2]}</button>`).join("")}</div><p class="sm mut" style="margin-top:10px">Counts as ${fi(info.k)} cal and ${info.p} g protein. You can change the estimate in Setup.</p><div class="form"><button class="btn" data-a="open" data-k="mpick" ${ds}>I'm cooking: choose a dinner</button></div>`;
+        return head("Home dinner", "Dinner · " + nice(d)) + `<p style="margin-top:14px">Not your night to cook. There is room for about ${fi(room)} cal.</p><h3 style="margin-top:18px">How big was the plate?</h3><div class="chips">${["light", "typical", "hearty"].map(l => `<button class="chip" data-a="mhome" ${ds} data-v="${l}" aria-pressed="${(it.lvl || "typical") === l}">${K.HOME_LEVELS[l][2]}</button>`).join("")}</div><p class="sm mut" style="margin-top:10px">Counts as ${fi(info.k)} cal and ${info.p} g protein. You can change the estimate in Setup.</p><div class="form"><button class="btn" data-a="open" data-k="mpick" ${ds}>I'm cooking: choose a dinner</button><button class="btn q" data-a="mrm" ${ds}>Remove from this day</button></div>`;
       }
+      if (it.id === "own") { const info = K.itemInfo(it, S0); return head(info.name, SLOT[slot] + " · " + nice(d)) + `<p style="margin-top:14px">${fi(info.k)} cal and ${info.p} g protein. Your own entry.</p><div class="form"><button class="btn" data-a="open" data-k="mown" ${ds}>Edit</button><button class="btn q" data-a="open" data-k="mpick" ${ds}>Swap for something else</button><button class="btn q" data-a="mrm" ${ds}>Remove ${slot === "s" ? "this snack" : "from this day"}</button></div>`; }
       const m = K.MEALS[it.id], size = it.s || 1; if (!m) return gone("Meal"); if (dk !== x) { dk = x; sn = K.tableOf(m, S0); }
       return head(m.name, SLOT[slot] + " · " + nice(d)) + recipe(m, size, sn) + `<h3 style="margin-top:20px">Your portion</h3><div class="chips">${[0.75, 1, 1.25, 1.5].map(s => `<button class="chip" data-a="msize" ${ds} data-v="${s}" aria-pressed="${s === size}">${K.fmtQty(s)} ×</button>`).join("")}</div>
-      <div class="form"><button class="btn" data-a="open" data-k="mpick" ${ds}>Swap for something else</button>${slot === "s" ? `<button class="btn q" data-a="mrm" ${ds}>Remove this snack</button>` : ""}${slot === "d" ? `<button class="btn q" data-a="mchoose" ${ds} data-id="home">Not cooking: home dinner</button>` : ""}</div>`;
+      <div class="form"><button class="btn" data-a="open" data-k="mpick" ${ds}>Swap for something else</button><button class="btn q" data-a="mrm" ${ds}>Remove ${slot === "s" ? "this snack" : "from this day"}</button>${slot === "d" ? `<button class="btn q" data-a="mchoose" ${ds} data-id="home">Not cooking: home dinner</button>` : ""}</div>`;
     },
     mpick(x) {
       const { d, slot, i } = at(x); if (!on() || !SLOT[slot]) return gone("Choose a meal");
-      const v = view(d), S0 = S(), cur = slot === "s" ? (i >= 0 ? (v.plan.sn || [])[i] : null) : v.plan[slot], curK = cur ? K.itemInfo(cur, S0).k : Math.max(120, v.target - v.tot.k), b = slot === "l" ? batchAt(d) : null, ds = `data-x="${esc(x)}"`;
-      const list = K.mealsOf(slot).slice().sort((a, z) => (cur && a.id === cur.id ? -1 : cur && z.id === cur.id ? 1 : Math.abs(a.k - curK) - Math.abs(z.k - curK)));
+      const v = view(d), S0 = S(), cur = slot === "s" ? (i >= 0 ? v.plan.sn[i] : null) : v.plan[slot], curK = cur ? K.itemInfo(cur, S0).k : Math.max(120, v.target - v.tot.k), b = slot === "l" ? batchAt(d) : null, ds = `data-x="${esc(x)}"`;
+      const all = K.mealsOf(slot), list = cur || slot === "s" ? all.slice().sort((a, z) => (cur && a.id === cur.id ? -1 : cur && z.id === cur.id ? 1 : Math.abs(a.k - curK) - Math.abs(z.k - curK))) : all;
+      const li = m => `<button class="li pk" data-a="mchoose" ${ds} data-id="${m.id}"><span class="g"><b>${esc(m.name)}${cur?.id === m.id ? " (now)" : ""}</b><span class="sm mut" style="display:block">${esc(meta(m).replace(/^favorite · /, ""))}</span></span><span class="kp"><b>${m.k}</b> cal<br>${m.p} g</span></button>`;
+      const fav = list.filter(m => K.hasTag(m, "fav")), rest = list.filter(m => !K.hasTag(m, "fav")), own = mine(), kind = slot === "s" ? "snacks" : SLOT[slot].toLowerCase() + "s";
       return head(i < 0 ? "Add a snack" : "Choose " + (slot === "s" ? "a snack" : SLOT[slot].toLowerCase()), nice(d)) + (b && b.days.length > 1 ? `<div class="chips"><button class="chip" data-a="mall" aria-pressed="${pall}">Change all ${b.days.length} days, ${span(b.days)}</button></div>` : "") +
+        `<button class="li pk" data-a="open" data-k="mown" ${ds}><span class="g"><b>Something of your own</b><span class="sm mut" style="display:block">Type its name, calories and protein.</span></span><span class="kp"><b>+</b></span></button>` +
         (slot === "d" ? `<button class="li pk" data-a="mchoose" ${ds} data-id="home"><span class="g"><b>Home dinner${cur?.id === "home" ? " (now)" : ""}</b><span class="sm mut" style="display:block">Someone else cooks. The app holds an estimate.</span></span><span class="kp"><b>${fi(S0.homeK)}</b> cal<br>${S0.homeP} g</span></button>` : "") +
-        list.map(m => `<button class="li pk" data-a="mchoose" ${ds} data-id="${m.id}"><span class="g"><b>${esc(m.name)}${cur?.id === m.id ? " (now)" : ""}</b><span class="sm mut" style="display:block">${esc(meta(m))}</span></span><span class="kp"><b>${m.k}</b> cal<br>${m.p} g</span></button>`).join("");
+        own.map((o, j) => `<button class="li pk" data-a="mchoose" ${ds} data-id="own" data-j="${j}"><span class="g"><b>${esc(o.n)}</b><span class="sm mut" style="display:block">Your own, used before</span></span><span class="kp"><b>${fi(o.k)}</b> cal<br>${o.p} g</span></button>`).join("") +
+        (fav.length ? `<h3 class="pkh">Your favorites</h3>` + fav.map(li).join("") : "") + (rest.length ? `<h3 class="pkh">${fav.length ? "More " + kind : "All " + kind}</h3>` + rest.map(li).join("") : "");
+    },
+    mown(x) {
+      const { d, slot, i } = at(x); if (!on() || !SLOT[slot]) return gone("Something of your own");
+      const cur = itemAt(planOf(d), slot, i), o = cur?.id === "own" ? cur : null;
+      return head(o ? "Edit your entry" : "Something of your own", SLOT[slot] + " · " + nice(d)) + `<form class="form" id="fown" data-x="${esc(x)}"><label>What is it<input id="o-n" maxlength="60" required autocomplete="off" placeholder="Bagel with peanut butter" value="${esc(o?.n || "")}"></label><div class="f2"><label>Calories<input id="o-k" type="number" inputmode="numeric" min="0" max="5000" required value="${o ? +o.k || 0 : ""}"></label><label>Protein, g<input id="o-p" type="number" inputmode="numeric" min="0" max="400" value="${o ? +o.p || 0 : 0}"></label></div><p class="sm mut">The numbers on the pack, or a rough guess, are fine. It goes on your plan, and you tick it when you eat it.</p><button class="btn">Save</button></form>`;
     },
     recipe(id) {
       const m = K.MEALS[id]; if (!m) return gone("Recipe"); if (dk !== "r" + id) { dk = "r" + id; sn = K.tableOf(m, S()); }
-      return head(m.name, SLOT[m.type]) + recipe(m, 1, sn) + (on() ? `<h3 style="margin-top:20px">Add to a day</h3><div class="chips">${[0, 1, 2, 3, 4, 5, 6].map(i => { const d = E.add(c.T, i); return `<button class="chip" data-a="madd" data-d="${d}" data-id="${m.id}">${i === 0 ? "Today" : i === 1 ? "Tomorrow" : D[E.dow(d)] + " " + +d.slice(8)}</button>`; }).join("")}</div><p class="sm mut" style="margin-top:10px">${m.type === "s" ? "Adds it as an extra snack." : "Replaces that day's " + SLOT[m.type].toLowerCase() + "."}</p>` : "");
+      return head(m.name, SLOT[m.type]) + recipe(m, 1, sn) + (on() && !m.off ? `<h3 style="margin-top:20px">Add to a day</h3><div class="chips">${[0, 1, 2, 3, 4, 5, 6].map(i => { const d = E.add(c.T, i); return `<button class="chip" data-a="madd" data-d="${d}" data-id="${m.id}">${i === 0 ? "Today" : i === 1 ? "Tomorrow" : D[E.dow(d)] + " " + +d.slice(8)}</button>`; }).join("")}</div><p class="sm mut" style="margin-top:10px">${m.type === "s" ? "Adds it as an extra snack." : "Replaces that day's " + SLOT[m.type].toLowerCase() + "."}</p>` : "");
     },
     mquick(d) { return head("Log something else", nice(d)) + `<form class="form" id="fquick" data-d="${esc(d)}"><label>What was it<input id="q-n" maxlength="60" required autocomplete="off" placeholder="Restaurant burrito"></label><div class="f2"><label>Calories<input id="q-k" type="number" inputmode="numeric" min="0" max="5000" required></label><label>Protein, g<input id="q-p" type="number" inputmode="numeric" min="0" max="400" value="0"></label></div><p class="sm mut">A rough guess is fine. It counts toward the day right away.</p><button class="btn">Add</button></form>`; },
     msetup() {
@@ -172,37 +203,45 @@ const Meals = c => {
     eat(b) {
       const { d, slot, i } = at(b.dataset.x); let nowDone = false, it;
       withPlan(d, p => { it = itemAt(p, slot, i); if (!it) return; if (it.done) delete it.done; else it.done = nowDone = true; });
-      const h = nowDone && slot === "d" && it.id !== "home" && d <= c.T && c.H.find(x => /cook/i.test(x.name) && /dinner/i.test(x.name) && E.live(x, d) && c.log(d)?.[x.id] !== 1);
+      const h = nowDone && slot === "d" && K.MEALS[it.id] && d <= c.T && c.H.find(x => /cook/i.test(x.name) && /dinner/i.test(x.name) && E.live(x, d) && c.log(d)?.[x.id] !== 1);
       if (h) { c.setDay(d, { h: { [h.id]: 1 } }); toast(`Eaten, and ${h.name} is ticked`); }
     },
-    mtrain(b) { const d = b.dataset.d, v = b.dataset.v === "1"; editDay(d, x => { x.tr = v; if (x.plan) refit(d, x.plan, v); }); toast(`${nice(d)} is now a ${v ? "training" : "rest"} day`); },
-    mfit(b) { const d = b.dataset.d, tr = trOf(d); withPlan(d, p => refit(d, p, tr)); toast("Snacks adjusted to fit your target"); },
+    mtrain(b) { const d = b.dataset.d, v = b.dataset.v === "1"; editDay(d, x => { x.tr = v; }); toast(`${nice(d)} is now a ${v ? "training" : "rest"} day`); },
+    mfit(b) { const d = b.dataset.d, was = planOf(d).sn.length, n = fit(d, clone(planOf(d)), trOf(d)).sn.length - was; if (!n) return toast("No snack fits the gap. Add one yourself below."); withPlan(d, p => fit(d, p, trOf(d))); toast((n > 1 ? n + " snacks added" : "Snack added") + ". Swap or remove any you don't want."); },
+    mfill(b) { fill([b.dataset.d]); }, mfillw() { fill(week(mw)); },
     msize(b) { const { d, slot, i } = at(b.dataset.x); withPlan(d, p => { const it = itemAt(p, slot, i); if (it) it.s = +b.dataset.v; }); c.redraw(); },
     mhome(b) { const { d } = at(b.dataset.x); withPlan(d, p => { p.d = { id: "home", lvl: b.dataset.v, ...(p.d?.done ? { done: true } : {}) }; }); c.redraw(); },
-    mrm(b) { const { d, i } = at(b.dataset.x); withPlan(d, p => { (p.sn || []).splice(i, 1); }); close(); toast("Snack removed"); },
+    mrm(b) { const { d, slot, i } = at(b.dataset.x), mon = E.monday(d), was = clone(wk(mon)); if (!itemAt(planOf(d), slot, i)) return close(); withPlan(d, p => { if (slot === "s") p.sn.splice(i, 1); else delete p[slot]; }); close(); toast(slot === "s" ? "Snack removed" : SLOT[slot] + " removed", () => Store.push(["set", "w-" + mon, was])); },
     mchoose(b) {
-      const { d, slot, i } = at(b.dataset.x), id = b.dataset.id, days = slot === "l" && pall ? batchAt(d)?.days || [d] : [d]; if (id !== "home" && !K.MEALS[id]) return;
-      for (const x of days) withPlan(x, p => { const old = itemAt(p, slot, i), it = id === "home" ? { id, lvl: "typical" } : { id, s: slot !== "s" && old && old.id !== "home" && old.s ? old.s : 1 }; if (slot === "s") { p.sn ||= []; if (i < 0 || !p.sn[i]) p.sn.push(it); else p.sn[i] = it; } else p[slot] = it; });
-      pall = false; close(); toast(i < 0 ? "Snack added" : days.length > 1 ? `Lunch changed for ${span(days)}` : SLOT[slot] + " changed");
+      const { d, slot, i } = at(b.dataset.x), id = b.dataset.id, days = slot === "l" && pall ? batchAt(d)?.days || [d] : [d], own = id === "own" ? mine()[+b.dataset.j] : null;
+      if (!SLOT[slot] || (id === "own" ? !own : id !== "home" && (!K.MEALS[id] || K.MEALS[id].off || K.MEALS[id].type !== slot)) || (id === "home" && slot !== "d")) return;
+      const had = !!itemAt(planOf(d), slot, i);
+      for (const x of days) withPlan(x, p => { const old = itemAt(p, slot, i); put(p, slot, i, id === "home" ? { id, lvl: "typical" } : own ? { id, n: own.n, k: own.k, p: own.p } : { id, s: slot !== "s" && old && K.MEALS[old.id] && old.s ? old.s : 1 }); });
+      pall = false; close(); toast(i < 0 ? "Snack added" : days.length > 1 ? `Lunch changed for ${span(days)}` : SLOT[slot] + (had ? " changed" : " picked"));
     },
     mall() { pall = !pall; c.redraw(); },
     mn(b) { sn = Math.max(1, Math.min(12, sn + +b.dataset.n)); c.redraw(); },
-    madd(b) { const { d, id } = b.dataset, m = K.MEALS[id]; if (!m) return; withPlan(d, p => { if (m.type === "s") (p.sn ||= []).push({ id, s: 1 }); else p[m.type] = { id, s: 1 }; }); close(); toast(`Added to ${nice(d)}`); },
+    madd(b) { const { d, id } = b.dataset, m = K.MEALS[id]; if (!m || m.off) return; withPlan(d, p => { if (m.type === "s") (p.sn ||= []).push({ id, s: 1 }); else p[m.type] = { id, s: 1 }; }); close(); toast(`Added to ${nice(d)}`); },
     mdelx(b) { const { d, i } = b.dataset; editDay(d, x => { (x.extra || []).splice(+i, 1); }); },
     mseg(b) { mv = b.dataset.v; c.paint(); }, mfilt(b) { mf = b.dataset.v; c.paint(); },
     mwk(b) { mw = E.add(mw, +b.dataset.n); c.paint(); },
     mshop(b) { const k = b.dataset.k; saveWeek(mw, w => { w.chk ||= {}; if (w.chk[k]) delete w.chk[k]; else w.chk[k] = 1; }); },
     mclear() { const was = wk(mw).chk || {}; saveWeek(mw, w => { w.chk = {}; }); toast("All unticked", () => saveWeek(mw, w => { w.chk = was; })); },
     mcopy() { copy(shopText(), "Grocery list copied. Paste it into Notes or a message."); },
-    mshuf() { const was = wk(mw).seed || 0, m = mw; saveWeek(m, w => { w.seed = was + 1; }); toast("New suggestions for the days you hadn't changed", () => saveWeek(m, w => { w.seed = was; })); },
     mtw(b) { $("#ms-w").value = b.dataset.v; }
   };
   const sub = {
     fquick(f) { const n = $("#q-n").value.trim(), d = f.dataset.d; if (!n) return; editDay(d, x => { (x.extra ||= []).push({ n, k: Math.round(num("#q-k", 0, 5000)), p: Math.round(num("#q-p", 0, 400)) }); }); close(); toast("Added to " + nice(d)); },
+    fown(f) {
+      const { d, slot, i } = at(f.dataset.x), n = $("#o-n").value.trim(); if (!n || !SLOT[slot]) return;
+      const it = { id: "own", n, k: Math.round(num("#o-k", 0, 5000)), p: Math.round(num("#o-p", 0, 400)) }, had = !!itemAt(planOf(d), slot, i);
+      withPlan(d, p => { const old = itemAt(p, slot, i); if (old?.id === "own" && old.done) it.done = true; put(p, slot, i, it); });
+      close(); toast(i < 0 ? "Snack added" : SLOT[slot] + (had ? " changed" : " picked"));
+    },
     fmsetup() {
       const pick = p => D.map((_, i) => i).filter(i => $("#" + p + i).checked), was = Store.docs.food;
       Store.push(["set", "food", { example: false, sex: $("#ms-sex").value === "female" ? "female" : "male", age: Math.round(num("#ms-age", 14, 100)), hFt: Math.round(num("#ms-ft", 3, 7)), hIn: Math.round(num("#ms-in", 0, 11)), weight: num("#ms-w", 70, 600), goal: num("#ms-g", 70, 600), activity: Math.round(num("#ms-act", 0, 4)), pace: num("#ms-pace", 0.5, 2), bump: Math.round(num("#ms-bump", 0, 600)), proteinPerLb: num("#ms-ppl", 0.5, 1.2), trainDays: pick("ms-t"), lunchDays: pick("ms-l"), cookDays: pick("ms-c"), people: Math.round(num("#ms-people", 1, 10)), brunch: Math.round(num("#ms-brunch", 1, 10)), homeK: Math.round(num("#ms-hk", 200, 2000)), homeP: Math.round(num("#ms-hp", 0, 150)), kidWeekend: $("#ms-kid").checked }]);
-      close(); toast(was ? "Meal numbers saved" : "Meal planning is on. Your week is in the Meals tab.");
+      close(); toast(was ? "Meal numbers saved" : "Meal planning is on. Pick your meals in the Meals tab.");
     }
   };
   return { on, fuel, rows, adds, prep, tab, setupCard, dlg, act, sub, sum(d) { if (!on()) return null; const v = view(d); return { k: v.tot.ek, target: v.target }; }, home() { mw = E.monday(c.T); }, get state() { return { mv, mw, mf }; }, set state(s) { if (s) { if (["week", "recipes", "shop"].includes(s.mv)) mv = s.mv; if (/^\d{4}-\d\d-\d\d$/.test(s.mw || "")) mw = s.mw; if (SLOT[s.mf]) mf = s.mf; } } };
