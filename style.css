@@ -267,3 +267,17 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 [data-dense] .cm{min-height:38px;width:36px}[data-dense] .cn{padding:5px 0}[data-dense] .cn .nm{font-size:15px}[data-dense] .rg{width:20px;height:20px}[data-dense] .rg.pl{width:9px;height:9px}
 [data-dense] .cc{min-height:44px;padding:5px 0 4px;gap:4px;font-size:14px;border-radius:10px}[data-dense] .lg{padding:6px 16px}
 [data-dense] nav button{font-size:10.5px}
+/* Stretching: pose pictures drawn in stretch.js, the list of poses and the guided run-through. A picture sits on its own tile, and the outline around each limb takes the tile's color. */
+.pz{display:block;width:100%;aspect-ratio:1;border-radius:14px;--pzb:var(--chip);background:var(--pzb);color:var(--ink)}
+.pz path,.pz circle{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.pz .h{stroke:var(--pzb)}.pz circle.h{fill:var(--pzb);stroke:none}.pz .n{stroke:currentColor}.pz .k{fill:currentColor}
+.pz .f{stroke:var(--edge);stroke:color-mix(in srgb,currentColor 48%,var(--pzb))}.pz .pg{stroke:var(--edge);stroke:color-mix(in srgb,currentColor 24%,var(--pzb));stroke-width:1.5}.pz .pw{stroke:var(--edge);stroke:color-mix(in srgb,currentColor 34%,var(--pzb));stroke-width:3}
+.pz .pm{fill:var(--pri-soft);fill:color-mix(in srgb,var(--acc) 22%,var(--pzb));stroke:none}.pz .ar{stroke:var(--acc);stroke-width:1.7}.pz .gh{opacity:.3}
+.psl{list-style:none;margin:18px 0 0;padding:0}.psl li{display:grid;grid-template-columns:92px minmax(0,1fr);gap:14px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}.psl b{font-weight:700}.psl p{margin-top:3px;color:var(--mut)}
+.hb .go{color:var(--pri-ink);width:44px}.hb .go svg{width:21px;height:21px}
+.stbar{height:5px;border-radius:3px;background:var(--soft);box-shadow:inset 0 0 0 1px var(--gb);overflow:hidden;margin-top:12px}.stbar i{display:block;height:100%;background:var(--acc);border-radius:3px;transition:width .3s}
+.stpic{width:min(250px,34dvh,70%);margin:14px auto 0}.stnm{text-align:center;margin-top:12px}.sttag{display:inline-block;vertical-align:middle;margin-left:6px;padding:3px 10px;border-radius:999px;font:700 13px/1.3 var(--txt);color:var(--pri-ink);background:rgba(var(--ac1),.13);box-shadow:inset 0 0 0 1px rgba(var(--ac1),.45)}
+.stcue{text-align:center;margin:6px auto 0;max-width:34em;color:var(--mut);min-height:2.9em}.stclk{text-align:center;margin-top:4px}.stclk.rdy{color:var(--mut)}.stph{text-align:center;font-weight:700;color:var(--pri-ink)}
+.stctl{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:10px;margin-top:14px}.stctl .btn{padding:0 8px}.stctl .btn:disabled{opacity:.4}
+.stdone{text-align:center;padding:26px 0 6px}.stdone .chk{margin:0 auto 12px;width:60px;height:60px;--c:var(--ok);background:var(--c);color:var(--on);box-shadow:none}.stdone .chk svg{width:30px}.stdone p{margin-top:6px;color:var(--mut)}
+[data-dense] .psl li{grid-template-columns:84px minmax(0,1fr);gap:12px;padding:8px 0}[data-dense] .hb .go{width:40px}

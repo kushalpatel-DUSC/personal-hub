@@ -11,7 +11,7 @@ const WHEN = { am: "Morning", day: "During the day", pm: "Evening" };
 const TICK = '<svg viewBox="0 0 20 20" width="20" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M4 10.5l4 4 8-9"/></svg>';
 const ic = p => `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const iconFor = h => ic(ICONS[iconKey(h)]);
-const I = { more: ic('<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>'), l: ic('<path d="M15 5l-7 7 7 7"/>'), r: ic('<path d="M9 5l7 7-7 7"/>'), x: ic('<path d="M6 6l12 12M18 6L6 18"/>'), up: ic('<path d="M6 14l6-6 6 6"/>') };
+const I = { more: ic('<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>'), l: ic('<path d="M15 5l-7 7 7 7"/>'), r: ic('<path d="M9 5l7 7-7 7"/>'), x: ic('<path d="M6 6l12 12M18 6L6 18"/>'), up: ic('<path d="M6 14l6-6 6 6"/>'), play: ic('<path d="M8.5 5.5v13l10-6.5z"/>') };
 const TABS = [["today", "Today", '<path d="M4 12l5 5L20 6"/>'], ["todo", "To-do", '<path d="M4 6.5l1.5 1.5 3-3M4 12.5l1.5 1.5 3-3M4 18.5l1.5 1.5 3-3M12.5 6.5H20M12.5 12.5H20M12.5 18.5H20"/>'], ["meals", "Meals", '<path d="M3 11h18a9 9 0 0 1-18 0zM9 7c0-2 2-2 2-4M14 7c0-2 2-2 2-4"/>'], ["journal", "Journal", '<path d="M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM9 3v18M12.5 8H16M12.5 12H16"/>'], ["goals", "Goals", '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>'], ["progress", "Progress", '<path d="M4 20V10M10 20V4M16 20v-8M21 20H3"/>'], ["habits", "Setup", '<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>']];
 const PRESET = [
   { name: "Workout", cat: "Training", when: "day", freq: "week", n: 3, on: 1, why: "3 a week, and a 4th is a bonus. Rest days never break a streak." },
@@ -36,7 +36,8 @@ const IDEAS = [
   idea("Food", "pm", "week", 3, "Wrote down what I ate"),
   idea("Training", "pm", "day", 1, "10-minute walk after dinner"),
   idea("Training", "pm", "day", 1, "Hit my step goal", "Your iPhone already counts steps in the Health app."),
-  idea("Training", "day", "day", 1, "5 minutes of stretching"),
+  idea("Training", "am", "day", 1, "Morning stretch", "A short routine with a picture of every pose is built in."),
+  idea("Training", "pm", "day", 1, "Stretched before bed", "A slow wind-down routine with pictures is built in."),
   idea("Training", "pm", "week", 3, "Packed my gym bag the night before"),
   idea("Sleep", "day", "day", 1, "No caffeine after 2 pm"),
   idea("Sleep", "pm", "day", 1, "Screens off 30 minutes before bed"),
@@ -51,7 +52,7 @@ const IDEAS = [
   idea("Training", "am", "month", 1, "Took progress photos")];
 const ALL = [...IDEAS, ...PRESET];
 
-let T = E.today(), tab = "today", pv = "month", MU = null, LF = null, XT = null, TV = null, day = T, ym = T.slice(0, 7), yr = +T.slice(0, 4), range = 90, dlg = null, undo = null, H = [], S = {}, downloads = null, ready = false;
+let T = E.today(), tab = "today", pv = "month", MU = null, LF = null, XT = null, TV = null, ST = null, day = T, ym = T.slice(0, 7), yr = +T.slice(0, 4), range = 90, dlg = null, undo = null, H = [], S = {}, downloads = null, ready = false;
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const rec = d => Store.docs["m-" + d.slice(0, 7)]?.days?.[d] || {};
 const log = d => rec(d).h;
@@ -117,7 +118,7 @@ function vToday() {
     }
     if (v === "s") t = "Skipped, doesn't count against you"; else if (paused(day) && v !== 1) t = "Paused";
     const pop = v === 1 && fx.pop === h.id && now - fx.popAt < 420;
-    return `<div class="hb ${v === 1 ? "done" : v === "s" ? "skip" : ""}${pop ? " pop" : ""}" style="--c:${CAT[h.cat]}"><button class="t" data-a="tog" data-id="${h.id}" data-d="${day}" role="checkbox" aria-checked="${v === 1}"><span class="chk"${pop ? ` style="animation-delay:-${now - fx.popAt}ms"` : ""}><span class="hi">${iconFor(h)}</span><span class="tk">${TICK}</span></span><span><span class="nm">${esc(h.name)}</span>${t ? `<span class="sm mut">${esc(t)}</span>` : ""}</span></button><button class="ico more" data-a="open" data-k="hday" data-x="${h.id}" aria-label="Options for ${esc(h.name)}">${I.more}</button></div>`;
+    return `<div class="hb ${v === 1 ? "done" : v === "s" ? "skip" : ""}${pop ? " pop" : ""}" style="--c:${CAT[h.cat]}"><button class="t" data-a="tog" data-id="${h.id}" data-d="${day}" role="checkbox" aria-checked="${v === 1}"><span class="chk"${pop ? ` style="animation-delay:-${now - fx.popAt}ms"` : ""}><span class="hi">${iconFor(h)}</span><span class="tk">${TICK}</span></span><span><span class="nm">${esc(h.name)}</span>${t ? `<span class="sm mut">${esc(t)}</span>` : ""}</span></button>${ST.kind(h) ? `<button class="ico more go" data-a="open" data-k="guide" data-x="${h.id}" aria-label="Open the ${ST.kind(h) === "am" ? "morning" : "evening"} stretch routine">${I.play}</button>` : ""}<button class="ico more" data-a="open" data-k="hday" data-x="${h.id}" aria-label="Options for ${esc(h.name)}">${I.more}</button></div>`;
   };
   const groups = Object.keys(WHEN).map(w => { const l = hs.filter(h => h.when === w), ml = MU.rows(day, w); return l.length || ml ? `<div class="grp">${ic(ICONS[GI[w]])}${WHEN[w]}</div>` + (w === "pm" && day === T ? MU.prep(day) : "") + ml + l.map(line).join("") : ""; }).join("");
   const un = [1, 2, 3, 4, 5, 6, 7].map(i => E.add(T, -i)).filter(d => { const x = E.day(H, d, T, log, paused); return x.due && !Object.values(log(d) || {}).some(v => v); });
@@ -188,7 +189,7 @@ function vBody() {
   ${now ? `<div class="bstat"><div><b>${now[2].toFixed(1)}</b><span>Trend, ${u}</span></div><div><b>${p === null ? "–" : sgn(p)}</b><span>${u} a week</span></div><div><b>${ws.length > 1 ? sgn(now[2] - f[1]) : "–"}</b><span>Since ${nice(f[0]).slice(5)}</span></div></div>` : `<p class="sub">Daily weight jumps around with water and food, so this page follows the trend instead of any single number. Weigh in a few mornings a week.</p>`}</header>
   <div class="sheet">${now ? `<div class="pad" style="padding-top:10px;padding-bottom:8px"><p>${say}</p>${ws.length > 1 ? `<svg class="ch" id="wch" role="img" aria-label="Weight trend, now ${now[2].toFixed(1)} ${u}"></svg><p class="sm mut" id="wtip" style="min-height:22px">Line: trend. Dots: weigh-ins. Tap the chart for a day.</p><div class="seg" role="group" aria-label="Chart range">${[[30, "30 days"], [90, "90 days"], [3650, "All"]].map(([n, t]) => `<button data-a="range" data-n="${n}" aria-pressed="${range === n}">${t}</button>`).join("")}</div>` : ""}</div>` : ""}
   <div class="sec"><div class="row"><div class="g"><h2>Waist</h2><p class="mut">${wa.length ? `${wa[wa.length - 1][1].waist} ${u2} on ${nice(wa[wa.length - 1][0])}` + (wa.length > 1 ? `, from ${wa[0][1].waist} ${u2} on ${nice(wa[0][0])}` : "") : "Once a month is enough."}</p></div><button class="btn q" data-a="open" data-k="weigh" data-x="${T}">Add</button></div></div>
-  <div class="sec"><div class="row"><h2 class="g">Workouts</h2><button class="btn" data-a="open" data-k="wo" data-x="${T}">Log details</button></div><p class="mut sm" style="margin-top:6px">Optional. Ticking Workout on Today is enough. Keeping your weights steady while the scale drops is a good sign you are keeping muscle.</p>
+  ${ST.card()}<div class="sec"><div class="row"><h2 class="g">Workouts</h2><button class="btn" data-a="open" data-k="wo" data-x="${T}">Log details</button></div><p class="mut sm" style="margin-top:6px">Optional. Ticking Workout on Today is enough. Keeping your weights steady while the scale drops is a good sign you are keeping muscle.</p>
   ${lifts.length ? `<h3 style="margin-top:18px">Weight lifted, first to latest</h3>` + lifts.map(([n, v]) => `<div class="row" style="padding:9px 0;border-bottom:1px solid var(--line)"><span class="g">${esc(n)}</span><b>${v[0][1]} to ${v[v.length - 1][1]} ${u}</b></div>`).join("") : ""}
   ${wo.slice(0, 20).map(([d, v]) => `<button class="li" data-a="open" data-k="wo" data-x="${d}"><b>${esc(v.wo.name || "Workout")}</b> <span class="mut">${nice(d)}</span><span class="mut sm" style="display:block">${(v.wo.ex || []).map(e => esc(e.n) + (e.s || e.r ? ` ${e.s || 1}×${e.r || "–"}` : "") + (e.w ? ` at ${e.w}` : "")).join(", ")}</span></button>`).join("")}</div></div>`;
 }
@@ -238,12 +239,13 @@ const DLG = {
   },
   hday(id) { const h = H.find(x => x.id === id), v = log(day)?.[id]; return head(h.name, nice(day)) + `<div class="form"><button class="btn" data-a="open" data-k="guide" data-x="${id}">Help me do it</button>${h.cue ? `<p><b>When:</b> ${esc(h.cue)}</p>` : ""}${h.min ? `<p><b>On a hard day:</b> ${esc(h.min)}</p>` : ""}${v === "s" ? `<button class="btn q" data-a="set" data-id="${id}" data-v="">Undo the skip</button>` : `<button class="btn q" data-a="set" data-id="${id}" data-v="s">Skip this day (doesn't count)</button>`}${h.cat === "Training" ? `<button class="btn q" data-a="open" data-k="wo" data-x="${day}">Log workout details</button>` : ""}<button class="btn q" data-a="open" data-k="hist" data-x="${id}">See history</button><button class="btn q" data-a="open" data-k="edit" data-x="${id}">Edit habit</button></div>`; },
   guide(id) {
-    const h = H.find(x => x.id === id), g = guideFor(h), done = log(T)?.[id] === 1, ol = a => `<ol class="steps">${a.map(s => `<li>${esc(s)}</li>`).join("")}</ol>`, mm = n => Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0");
-    const tot = g.parts ? g.parts.reduce((a, p) => a + p[1], 0) : g.secs;
+    const h = H.find(x => x.id === id); if (ST.kind(h)) return ST.sheet(id);
+    const g = guideFor(h), done = log(T)?.[id] === 1, ol = a => `<ol class="steps">${a.map(s => `<li>${esc(s)}</li>`).join("")}</ol>`, mm = n => Math.floor(n / 60) + ":" + String(n % 60).padStart(2, "0");
+    const tot = g.secs;
     return head(h.name, h.cue || "") + (g.pick ? `<p class="ask">${esc(g.pick[E.num(T) % g.pick.length])}</p>` : "") +
       (g.menu ? `<p style="margin-top:12px">${esc(g.steps[0])}</p>` + g.menu.map(([t, a]) => `<h3 style="margin-top:18px">${esc(t)}</h3>${ol(a)}`).join("") : g.steps ? ol(g.steps) : "") +
-      (tot ? `<div class="tm" id="tm" data-s="${tot}" data-id="${id}"><p id="tml" style="font-weight:700">${esc(g.parts ? "About " + Math.round(tot / 60) + " minutes, " + g.parts.length + " stretches" : g.tl)}</p><p id="tmt" class="clock">${mm(tot)}</p><button class="btn" id="tmb" data-a="timer">Start timer</button></div>` : "") +
-      (g.parts ? `<ol class="steps" id="parts">${g.parts.map(([t, n]) => `<li>${esc(t)} <span class="mut">${n} sec</span></li>`).join("")}</ol>` : "") + (g.note ? `<p class="sm mut" style="margin-top:14px">${esc(g.note)}</p>` : "") +
+      (tot ? `<div class="tm" id="tm" data-s="${tot}" data-id="${id}"><p id="tml" style="font-weight:700">${esc(g.tl)}</p><p id="tmt" class="clock">${mm(tot)}</p><button class="btn" id="tmb" data-a="timer">Start timer</button></div>` : "") +
+      (g.note ? `<p class="sm mut" style="margin-top:14px">${esc(g.note)}</p>` : "") +
       (h.min && !h.how ? `<p style="margin-top:14px"><b>On a hard day:</b> ${esc(h.min)}</p>` : "") +
       `<div class="form">${/journal|diary/i.test(h.name) ? `<button class="btn" data-a="open" data-k="jour" data-x="${T}">Write it in the journal here</button>` : ""}${/workout|\bgym\b(?! bag)|\blift/i.test(h.name) ? `<button class="btn q" data-a="open" data-k="wo" data-x="${T}">Log workout details</button>` : ""}${done ? '<p class="mut">Already ticked today.</p>' : `<button class="btn" data-a="gdone" data-id="${id}">Mark done today</button>`}<button class="btn q" data-a="open" data-k="edit" data-x="${id}">Write my own steps</button></div>`;
   },
@@ -273,26 +275,26 @@ const DLG = {
 };
 /* Countdown. It works from the clock, so it stays right if the phone was locked for a while. */
 let TM = null, AC = null;
+// Sound has to be switched on from a tap, so every timer calls this as it starts.
+function sound() { try { AC ||= new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); } catch {} }
 function beep(n = 1) { try { for (let i = 0; i < n; i++) { const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime + i * .35; o.frequency.value = 740; g.gain.setValueAtTime(.25, t); g.gain.exponentialRampToValueAtTime(.001, t + .3); o.connect(g).connect(AC.destination); o.start(t); o.stop(t + .3); } } catch {} }
 function startT() {
-  const e = $("#tm"), h = H.find(x => x.id === e.dataset.id), g = guideFor(h), tot = +e.dataset.s, at = Date.now(), idle = [$("#tml").textContent, $("#tmt").textContent];
-  try { AC ||= new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); } catch {}
-  let cur = -1; $("#tmb").textContent = "Stop";
+  const e = $("#tm"), tot = +e.dataset.s, at = Date.now(), idle = [$("#tml").textContent, $("#tmt").textContent];
+  sound(); $("#tmb").textContent = "Stop";
   const tick = () => {
     if (!e.isConnected) return stopT();
-    const gone = Math.floor((Date.now() - at) / 1000); let left = tot - gone;
+    const left = tot - Math.floor((Date.now() - at) / 1000);
     if (left <= 0) { beep(3); stopT(); $("#tml").textContent = "Finished"; $("#tmt").textContent = "0:00"; return; }
-    if (g.parts) { let a = 0, i = 0; while (a + g.parts[i][1] <= gone) a += g.parts[i++][1]; left = a + g.parts[i][1] - gone; if (i !== cur) { if (cur >= 0) beep(); cur = i; $("#tml").textContent = g.parts[i][0]; $$("#parts li").forEach((l, j) => l.classList.toggle("on", j === i)); } }
     $("#tmt").textContent = Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
   };
   TM = { id: setInterval(tick, 250), idle }; tick();
 }
-function stopT() { if (!TM) return; clearInterval(TM.id); const { idle } = TM; TM = null; if ($("#tmb")) { $("#tmb").textContent = "Start timer"; $("#tml").textContent = idle[0]; $("#tmt").textContent = idle[1]; $$("#parts li").forEach(l => l.classList.remove("on")); } }
+function stopT() { if (!TM) return; clearInterval(TM.id); const { idle } = TM; TM = null; if ($("#tmb")) { $("#tmb").textContent = "Start timer"; $("#tml").textContent = idle[0]; $("#tmt").textContent = idle[1]; } }
 function freqUI() { const f = $("#e-freq"); if (!f) return; $("#e-days").hidden = f.value !== "days"; $("#e-days").style.display = f.value === "days" ? "" : "none"; $("#e-nl").style.display = f.value === "week" || f.value === "month" ? "" : "none"; }
-function open(k, x) { stopT(); dlg = [k, x]; const e = $("#dlg"); e.innerHTML = `<div class="pad">${DLG[k](x)}</div>`; if (!e.open) e.showModal(); e.scrollTop = 0; freqUI(); LF.kindUI(); TV.ui(); }
+function open(k, x) { stopT(); ST.reset(); dlg = [k, x]; const e = $("#dlg"); e.innerHTML = `<div class="pad">${DLG[k](x)}</div>`; if (!e.open) e.showModal(); e.scrollTop = 0; freqUI(); LF.kindUI(); TV.ui(); }
 function close() { dlg = null; $("#dlg").close(); }
 function redraw() { if (!dlg) return; const e = $("#dlg"), y = e.scrollTop; e.innerHTML = `<div class="pad">${DLG[dlg[0]](dlg[1])}</div>`; e.scrollTop = y; LF.kindUI(); TV.ui(); }
-$("#dlg").addEventListener("close", () => { dlg = null; stopT(); });
+$("#dlg").addEventListener("close", () => { dlg = null; stopT(); ST.reset(); });
 const err = t => { $("#dlg .err").textContent = t; };
 const nval = id => { const s = $(id).value.trim().replace(",", "."); return s === "" ? null : Number(s); };
 
@@ -367,7 +369,8 @@ MU = Meals({ $, esc, ic, I, TICK, nice, E, head, open, close, redraw, toast, cop
 XT = Extras({ esc, head, E, site: window.hubFiles ? "" : "https://kushalpatel-dusc.github.io/personal-hub/", get S() { return S; } });
 LF = Life({ $, $$, esc, ic, TICK, nice, E, head, open, close, toast, sure, uid, rec, log, paused, allDays, weights, unit, cur, U, CAT, revDue, meal: d => MU.sum(d), paint: () => paint(), get T() { return T; }, get H() { return H; }, get S() { return S; } });
 TV = Todo({ $, $$, esc, ic, I, TICK, nice, E, head, open, close, redraw, toast, sure, uid, plural, paint: () => paint(), get T() { return T; } });
-Object.assign(DLG, MU.dlg, LF.dlg, XT.dlg, TV.dlg); Object.assign(ACT, MU.act, LF.act, XT.act, TV.act, { pseg(b) { pv = b.dataset.v; paint(); scrollTo(0, 0); } }); Object.assign(SUB, MU.sub, LF.sub, TV.sub);
+ST = Stretch({ $, esc, ic, head, E, TICK, redraw, mark, log, beep, sound, get T() { return T; }, get H() { return H; } });
+Object.assign(DLG, MU.dlg, LF.dlg, XT.dlg, TV.dlg, ST.dlg); Object.assign(ACT, MU.act, LF.act, XT.act, TV.act, ST.act, { pseg(b) { pv = b.dataset.v; paint(); scrollTo(0, 0); } }); Object.assign(SUB, MU.sub, LF.sub, TV.sub);
 // The copy that runs as its own site adds its sync screens here (site/sync.js). In Claude nothing is listening.
 window.hubExt?.({ DLG, ACT, SUB, $, esc, head, open, close, redraw, toast, sure, copy, plural, nice });
 document.addEventListener("click", e => { if (e.target.id === "dlg") return close(); const b = e.target.closest("[data-a]"); if (b && !b.disabled && b.tagName !== "SELECT") ACT[b.dataset.a]?.(b); });
@@ -380,6 +383,16 @@ const mql = matchMedia("(prefers-color-scheme: light)");
 function look() { const th = ["light", "dark", "auto"].includes(S.theme) ? S.theme : "dark", dense = S.dense !== false, r = document.documentElement; r.dataset.theme = th === "auto" ? (mql.matches ? "light" : "dark") : th; if (dense) r.dataset.dense = "1"; else delete r.dataset.dense; try { localStorage.setItem("ht-look", JSON.stringify({ theme: th, dense })); } catch {} }
 mql.addEventListener?.("change", () => { if (ready) look(); });
 let lastKey = "";
+// Someone who already ticks off a stretch habit gets a morning one, once, to go with the morning routine. Added after midday it starts tomorrow, so today's score is not marked down for it.
+function seedStretch() {
+  if (S.seedStretch || !["db", "local", "sync"].includes(Store.mode)) return false;
+  const st = cur().filter(h => /stretch/i.test(h.name)), ops = [["merge", "settings", { seedStretch: T }]];
+  if (st.length && !st.some(h => h.when === "am" || /morning/i.test(h.name)) && !Store.docs["h-stretch-am"]) {
+    const start = (new Date().getHours() + 21) % 24 + 3 < 12 ? T : E.add(T, 1);
+    ops.unshift(["set", "h-stretch-am", { id: "stretch-am", name: "Morning stretch", cat: "Training", when: "am", order: Math.max(-1, ...H.map(x => x.order)) + 1, cue: "Right after you get up", min: "2 minutes counts", start, end: null, rev: [{ from: start, freq: "day", days: [], n: 1 }] }]);
+  }
+  Store.push(...ops); return true;
+}
 function paint() {
   const n = E.today(); if (n !== T) { if (day === T) day = n; if (ym === T.slice(0, 7)) ym = n.slice(0, 7); T = n; }
   read(); const m = Store.mode, el = $("#app"), empty = !H.length && !S.started, w = $("#msg");
@@ -388,6 +401,7 @@ function paint() {
   if (m === "wait" || (empty && (m === "slow" || m === "lost"))) return;
   look();
   if (empty) { $("#nav").hidden = true; if (!$("#start")) el.innerHTML = vStart(); return done(); }
+  if (seedStretch()) return;
   $("#nav").hidden = false; const due = TV.count().n;
   $("#nav div").innerHTML = TABS.map(([k, l, p]) => `<button data-a="tab" data-t="${k}" ${k === tab ? 'aria-current="page"' : ""}><span>${ic(p)}${k === "todo" && due ? `<i class="bdg" aria-label="${due} due">${due > 9 ? "9+" : due}</i>` : ""}</span>${l}</button>`).join("");
   const key = tab + pv + ym, g = $("#mg"), sx = g && lastKey === key ? g.scrollLeft : null, foc = document.activeElement?.closest?.("#app [data-a]"), fk = foc && { ...foc.dataset };
