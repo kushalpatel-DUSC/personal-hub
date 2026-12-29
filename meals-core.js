@@ -64,12 +64,15 @@ const ING_ROWS = {
   rice:      ['Brown rice, cooked', 'Bread & grains', 'cup', 218, 4.5, 46, 1.6, 'microwave pouch', 2, 'pack', 0, 'Check label on pouches: some contain soy or butter. A pot from dry rice is safest'],
   quinoa:    ['Quinoa, cooked', 'Bread & grains', 'cup', 222, 8.1, 39.4, 3.6, '12-oz bag dry', 6, 'pack', 0, '1 cup dry makes about 3 cups. Buy one labeled gluten-free'],
   gfpasta:   ['Brown rice pasta', 'Bread & grains', 'oz', 103, 2, 22, 0.9, '12-oz box', 12, 'pack', 0, 'Check label: must say gluten-free. Dry weight'],
+  lentilpasta: ['Red lentil pasta', 'Bread & grains', 'oz', 95, 7, 17, 0.75, '8.8-oz box', 8.8, 'pack', 0, 'Check label: one ingredient, red lentil flour, and it must say gluten-free. Dry weight'],
   pasta:     ['Whole-wheat spaghetti', 'Bread & grains', 'oz', 100, 4, 21, 0.75, '16-oz box', 16, 'pack', 0, 'Dry weight. Chickpea pasta adds protein'],
 
   // Canned & jarred
   blackbeans:['Black beans', 'Canned & jarred', 'cup', 220, 14, 40, 1, '15-oz can', 1.5, 'pack', 0, 'Rinse to cut sodium'],
   chickpeas: ['Chickpeas', 'Canned & jarred', 'cup', 210, 10.7, 35, 3.8, '15-oz can', 1.5, 'pack', 0, ''],
   whitebeans:['Cannellini beans', 'Canned & jarred', 'cup', 225, 15, 40, 1, '15-oz can', 1.5, 'pack', 0, ''],
+  kidney:    ['Red kidney beans', 'Canned & jarred', 'cup', 220, 14, 39, 0.5, '15-oz can', 1.5, 'pack', 0, 'Rinse to cut sodium'],
+  lentils:   ['Lentils, cooked', 'Canned & jarred', 'cup', 230, 17.9, 39.9, 0.8, '15-oz can', 1.5, 'pack', 0, 'Check label: plain lentils, with no onion or garlic. Dry brown lentils simmer in 20 minutes'],
   applesauce: ['Unsweetened applesauce', 'Canned & jarred', 'cup', 102, 0.4, 27.5, 0.2, '24-oz jar', 3, 'pack', 0, 'Unsweetened, plain apple'],
   dicedtom:  ['Diced tomatoes', 'Canned & jarred', 'cup', 41, 2, 9, 0.3, '14.5-oz can', 1.75, 'pack', 0, ''],
   coconut:   ['Light coconut milk', 'Canned & jarred', 'cup', 150, 1, 3, 14, '13.5-oz can', 1.7, 'pack', 0, ''],
@@ -104,6 +107,7 @@ const SECTIONS = ['Produce', 'Fish & seafood', 'Plant protein & fridge', 'Frozen
    assemble (5-minute pack), nocook, weekend, pre / post (workout timing),
    fav (shown first when picking), treat (pick it yourself: never filled in for you),
    gf (dinner made without gluten, soy, honey, fruit, added sugar, onion or garlic),
+   nofish (dinner with no fish or shellfish, made under the same rules as gf),
    kid (weekend family breakfast, cooked for the whole table)
    main: the main protein, used to keep variety across a day
    keeps: fridge days for packed lunches */
@@ -218,7 +222,7 @@ const MEAL_ROWS = [
   { id: 'l-pbbox', name: 'Peanut butter apple sandwich with edamame', type: 'l', time: 5, tags: ['assemble', 'nocook', 'fav'], main: 'plant', keeps: 1, pack: 'Eat cold',
     ing: [['bread', 2], ['pb', 2], ['apple', 1], ['edamame', 0.75]],
     steps: ['Spread the peanut butter on the bread and layer in thin apple slices from half the apple.', 'Pack the rest of the apple and the edamame on the side. The edamame thaws by lunch.'] },
-  { id: 'l-noodles', name: 'Peanut noodle box with tofu', type: 'l', time: 25, tags: ['batch', 'fav'], main: 'tofu', keeps: 4, pack: 'Eat cold',
+  { id: 'l-noodles', name: 'Peanut noodle box with tofu', type: 'l', time: 25, tags: ['batch', 'fav'], main: 'tofu', style: 'noodles', keeps: 4, pack: 'Eat cold',
     ing: [['pasta', 2], ['tofu', 5], ['edamame', 0.5], ['carrot', 1], ['cabbage', 1], ['pb', 1], ['soysauce', 1], ['lime', 0.5], ['sesameoil', 1]],
     steps: ['Cook the spaghetti, rinse cold. Pan-fry the cubed tofu until golden.', 'Whisk peanut butter, soy sauce, lime, sesame oil and a splash of hot water.', 'Toss noodles, tofu, edamame, grated carrot and cabbage with the sauce.'] },
   { id: 'l-snackbox', off: 1, name: 'Smoked salmon and hummus box', type: 'l', time: 5, tags: ['assemble', 'nocook'], main: 'salmon', keeps: 2, pack: 'Eat cold',
@@ -256,6 +260,28 @@ const MEAL_ROWS = [
   { id: 'd-stirfry', name: 'Ginger shrimp fried rice with bok choy', type: 'd', time: 20, tags: ['gf'], main: 'shrimp',
     ing: [['shrimp', 6], ['rice', 1], ['bokchoy', 2], ['spinach', 1], ['ginger', 1], ['oliveoil', 2]],
     steps: ['Sear the shrimp with the ginger in hot oil for 3 minutes. Set aside.', 'Fry cold cooked rice in the same pan for 3 minutes, then add the bok choy for 2 more.', 'Return the shrimp, fold in the spinach and season with salt and pepper. No soy sauce.'] },
+
+  // Dinners without fish or shellfish. Same table rules as the dinners above: no gluten, soy, honey, fruit,
+  // added sugar, onion or garlic. The protein comes from beans, lentils, peanut butter and red lentil pasta,
+  // so these carry less of it than the fish dinners.
+  { id: 'd-peanutnoodles', name: 'Peanut-ginger noodles with broccoli', type: 'd', time: 20, tags: ['nofish', 'fav'], main: 'peanut', style: 'noodles',
+    ing: [['lentilpasta', 3], ['pb', 1.5], ['broccoli', 2], ['bokchoy', 1], ['ginger', 1], ['vinegar', 1]],
+    steps: ['Boil the pasta, adding the broccoli and bok choy for the last 3 minutes. Save a cup of the water.', 'Whisk the peanut butter with the grated ginger, the vinegar, salt and enough hot pasta water to make a pourable sauce.', 'Toss it all together. No soy sauce: lime at the table does that job.'] },
+  { id: 'd-chili', name: 'Three-bean chili with potato', type: 'd', time: 25, tags: ['nofish'], main: 'beans',
+    ing: [['blackbeans', 0.5], ['kidney', 0.5], ['whitebeans', 0.5], ['potato', 1], ['spinach', 2], ['oliveoil', 2], ['spice', 2], ['cilantro', 1]],
+    steps: ['Dice the potato small. Fry it in the oil with the cumin, paprika and salt for 5 minutes.', 'Add the rinsed beans and enough water to just cover. Simmer 15 minutes, mashing a few beans to thicken it.', 'Stir in the spinach until it wilts and top with cilantro. No chili packets: they usually carry onion and garlic.'] },
+  { id: 'd-lentilbowl', name: 'Lentil and crispy potato bowl', type: 'd', time: 30, tags: ['nofish'], main: 'lentils',
+    ing: [['lentils', 1.25], ['potato', 1], ['spinach', 3], ['oliveoil', 2], ['spice', 1], ['vinegar', 1], ['dill', 1]],
+    steps: ['Roast the potato in small chunks at 425°F for 25 minutes with half the oil and salt.', 'Warm the lentils in a pan with the rest of the oil, the cumin, paprika and a splash of water. Wilt the spinach on top.', 'Pile the potatoes over the lentils and finish with the vinegar and herbs.'] },
+  { id: 'd-chickrice', name: 'Ginger-turmeric chickpeas over rice', type: 'd', time: 15, tags: ['nofish'], main: 'chickpeas', style: 'curry',
+    ing: [['chickpeas', 1.5], ['rice', 0.5], ['spinach', 3], ['ginger', 1], ['turmeric', 1], ['oliveoil', 2]],
+    steps: ['Warm the oil with the grated ginger and turmeric for a minute.', 'Add the rinsed chickpeas with a splash of water and salt. Simmer 8 minutes, mashing a few to thicken the sauce.', 'Fold in the spinach until it wilts. Serve over rice.'] },
+  { id: 'd-beantaco', name: 'Black bean taco bowls', type: 'd', time: 15, tags: ['nofish'], main: 'beans',
+    ing: [['blackbeans', 1.5], ['rice', 0.5], ['greens', 2], ['cucumber', 0.5], ['oliveoil', 2], ['spice', 1], ['cilantro', 1], ['vinegar', 1]],
+    steps: ['Warm the rinsed beans in half the oil with the cumin, paprika, salt and a splash of water for 5 minutes.', 'Toss shredded lettuce and diced cucumber with the vinegar, the rest of the oil, salt and cilantro.', 'Build bowls: rice, beans, salad. No tortillas, salsa or sour cream.'] },
+  { id: 'd-beanpasta', name: 'White bean, broccoli and spinach pasta', type: 'd', time: 20, tags: ['nofish'], main: 'beans',
+    ing: [['whitebeans', 0.75], ['lentilpasta', 2], ['spinach', 3], ['broccoli', 1], ['oliveoil', 2], ['dill', 1]],
+    steps: ['Boil the pasta, adding the broccoli for the last 3 minutes. Save a cup of the water.', 'Warm the rinsed beans in the oil, mashing a few with a fork.', 'Toss everything with the spinach, a splash of pasta water, the herbs, salt and pepper.'] },
 
   // ---------- Snacks ----------
   { id: 's-applepb', name: 'Apple and peanut butter', type: 's', time: 2, tags: ['pre', 'nocook', 'fav'], main: 'plant',
@@ -495,13 +521,20 @@ function genWeek(mon, S, seed, trainingOf, avoid) {
     lunch[i] = pick.id;
   }
 
-  // dinner
-  const dinPool = later(favFirst(shuffled(mealsOf('d'), rng)));
+  // dinner: with two or more cook nights, one of them is a dinner without fish and the rest are fish,
+  // unless a dinner without fish is already picked that week. Its own random stream picks the night.
+  const noFish = (m) => hasTag(m, 'nofish');
+  const dinAll = shuffled(mealsOf('d'), rng);
+  const fishPool = later(favFirst(dinAll.filter((m) => !noFish(m)))), plantPool = later(dinAll.filter(noFish)); // no favorite goes first here, so the one night rotates through all of them
+  const cooks = dates.map((_, i) => i).filter((i) => S.cookDays.includes(i));
+  const picked = !!avoid && Array.from(avoid).some((id) => MEALS[id] && noFish(MEALS[id]));
+  const plantAt = !picked && plantPool.length && cooks.length > 1 ? cooks[Math.floor(mulberry32(hashStr(mon + '#' + (seed || 0) + '#nofish'))() * cooks.length)] : -1;
   const usedDin = new Set();
   const dinner = dates.map((_, i) => {
     if (!S.cookDays.includes(i)) return { id: 'home', lvl: 'typical' };
     const lm = MEALS[lunch[i]];
     const clash = (m) => m.main === lm.main || (m.style && m.style === lm.style);
+    const dinPool = i === plantAt ? plantPool.concat(fishPool) : fishPool.concat(plantPool);
     const pick = dinPool.find((m) => !usedDin.has(m.id) && !clash(m)) || dinPool.find((m) => !usedDin.has(m.id)) || dinPool[0];
     usedDin.add(pick.id);
     return { id: pick.id, s: 1 };
