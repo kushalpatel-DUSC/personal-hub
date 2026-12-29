@@ -52,7 +52,7 @@ const IDEAS = [
   idea("Training", "am", "month", 1, "Took progress photos")];
 const ALL = [...IDEAS, ...PRESET];
 
-let T = E.today(), tab = "today", pv = "month", MU = null, LF = null, XT = null, TV = null, ST = null, day = T, ym = T.slice(0, 7), yr = +T.slice(0, 4), range = 90, dlg = null, undo = null, H = [], S = {}, downloads = null, ready = false;
+let T = E.today(), tab = "today", pv = "month", MU = null, LF = null, XT = null, TV = null, ST = null, SC = null, day = T, ym = T.slice(0, 7), yr = +T.slice(0, 4), range = 90, dlg = null, undo = null, H = [], S = {}, downloads = null, ready = false;
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const rec = d => Store.docs["m-" + d.slice(0, 7)]?.days?.[d] || {};
 const log = d => rec(d).h;
@@ -129,7 +129,7 @@ function vToday() {
   const next = nx ? `<div class="next"><div class="g"><p class="lb">Next up</p><p class="nm">${esc(nx.name)}</p>${nx.cue ? `<p class="sm mut">${esc(nx.cue)}</p>` : ""}</div></div>` : "";
   const jp = LF.preview(day);
   return hero + '<div class="sheet">' + LF.pins() + (day === T ? XT.gameDay() : "") + next + MU.fuel(day) + nudge + LF.one(day) + (groups || '<div class="pad mut">Nothing scheduled for this day.</div>') + TV.today(day) + MU.adds(day) + rev + (day === T ? XT.card() : "") +
-    `<div class="sec"><div class="row"><div class="g"><h3>Weight</h3><p class="sm mut">${r.w ? `${r.w} ${unit()} on ${nice(day)}` : "Optional. A few mornings a week is plenty."}</p></div><button class="btn q" data-a="open" data-k="weigh" data-x="${day}">${r.w ? "Edit" : "Add"}</button></div>
+    `<div class="sec"><div class="row"><div class="g"><h3>Weight</h3><p class="sm mut">${r.w ? `${r.w} ${unit()} on ${nice(day)}` : "Optional. A few mornings a week is plenty."}</p></div><button class="btn q" data-a="open" data-k="weigh" data-x="${day}">${r.w ? "Edit" : "Add"}</button></div>${SC.row(day)}
     <div class="row" style="margin-top:14px"><div class="g"><h3>Journal</h3><p class="sm mut" style="overflow-wrap:anywhere">${esc(jp || "Rate the day, one win, one snag, one thing for tomorrow.")}</p></div><button class="btn q" data-a="open" data-k="jour" data-x="${day}">${jp ? "Edit" : "Write"}</button></div></div></div>`;
 }
 
@@ -152,7 +152,7 @@ function vMonth() {
   return `<header class="hero"><div class="row" style="margin:0 -10px"><button class="ico" data-a="mon" data-n="-1" aria-label="Previous month">${I.l}</button><h1 class="g mt" style="text-align:center">${M[+ym.slice(5) - 1]} ${ym.slice(0, 4)}</h1><button class="ico" data-a="mon" data-n="1" aria-label="Next month" ${ym >= T.slice(0, 7) ? "disabled" : ""}>${I.r}</button></div><p class="sub" style="text-align:center">${b ? `${pc(a / b)} of daily habits done${ym === T.slice(0, 7) ? " so far" : ""}` : "Nothing tracked this month"}</p></header>
   <div class="sheet">${hs.length ? `<div class="grid" id="mg" tabindex="0" aria-label="Month grid"><table><thead><tr><td class="n"></td>${weeks.map((w, i) => `<th class="cap" style="--c:var(--w${i + 1})" colspan="${w.length}">${w.length > 2 ? `Week ${i + 1} <span style="font-weight:500">${pc(wkp(w))}</span>` : "W" + (i + 1)}</th>`).join("")}</tr>
   <tr><td class="n sm mut">Daily completed</td>${days.map(d => { const x = E.day(H, d, T, log, paused); return `<td class="pc${fst(d)}" style="${c(d)}">${x.pct === null ? "" : Math.round(x.pct * 100)}<i style="--h:${Math.round((x.pct || 0) * 30)}px"></i></td>`; }).join("")}</tr>
-  <tr><td class="n"></td>${days.map(d => `<th class="dh${fst(d)}${d === T ? " now" : ""}" ${d === T ? 'id="nowc"' : ""}${d === wk0 ? ' data-wk0' : ""}>${D[E.dow(d)]}<b>${+d.slice(8)}</b></th>`).join("")}</tr></thead><tbody>${sect("day", "Daily")}${sect("week", "Weekly")}${sect("month", "Monthly")}</tbody></table></div><p class="pad mut sm">Tap any circle to fill in or fix a day. Each week has its own color, and weeks run Monday to Sunday.</p>` : '<p class="pad mut">No habits were being tracked this month.</p>'}</div>`;
+  <tr><td class="n"></td>${days.map(d => `<th class="dh${fst(d)}${d === T ? " now" : ""}" ${d === T ? 'id="nowc"' : ""}${d === wk0 ? ' data-wk0' : ""}>${D[E.dow(d)]}<b>${+d.slice(8)}</b></th>`).join("")}</tr></thead><tbody>${sect("day", "Daily")}${sect("week", "Weekly")}${sect("month", "Monthly")}</tbody></table></div><p class="pad mut sm">Tap any circle to fill in or fix a day. Each week has its own color, and weeks run Monday to Sunday.</p>` : '<p class="pad mut">No habits were being tracked this month.</p>'}${SC.month(f, l)}</div>`;
 }
 
 /* ---------- Progress: Month and Year under one tab ---------- */
@@ -335,7 +335,7 @@ const SUB = {
   },
   frestore() { let b; try { b = JSON.parse($("#rs-t").value); } catch { return err("That isn't a full backup. Copy it again and paste all of it."); } const e = b?.app === "habit-tracker" && b.docs && typeof b.docs === "object" ? Object.entries(b.docs).filter(([k, v]) => /^(settings|food|games|todo|pickup|h-[\w-]+|g-[\w-]+|[mj]-\d{4}-\d{2}|w-\d{4}-\d{2}-\d{2})$/.test(k) && v && typeof v === "object") : []; if (!e.length) return err("That isn't a backup from this app."); Store.push(...e.map(([k, v]) => [/^(h-|g-|w-|food|games)/.test(k) ? "set" : "merge", k, v])); close(); toast("Backup restored"); }
 };
-const csv = () => { const q = v => { let s = String(v ?? ""); if (/^[=+\-@]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }, days = allDays(), a = days[0]?.[0] || T, r = [["Date", ...H.map(h => h.name), `Weight (${unit()})`, "Waist", "Workout", "Day rating", "Win", "In the way", "One thing for the next day", "Journal"]]; for (let d = a; d <= T; d = E.add(d, 1)) { const x = rec(d), j = LF.J(d) || {}; r.push([d, ...H.map(h => (!E.live(h, d) ? "" : x.h?.[h.id] === 1 ? 1 : x.h?.[h.id] === "s" ? "skip" : E.isDaily(E.sched(h, d)) && !E.dueOn(h, d) ? "" : 0)), x.w, x.waist, x.wo?.name, j.r, j.win, j.hard, j.tom, j.t]); } return r.map(l => l.map(q).join(",")).join("\r\n"); };
+const csv = () => { const q = v => { let s = String(v ?? ""); if (/^[=+\-@]/.test(s)) s = "'" + s; return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }, days = allDays(), a = days[0]?.[0] || T, r = [["Date", ...H.map(h => h.name), `Weight (${unit()})`, "Waist", "Screen time (min)", "Workout", "Day rating", "Win", "In the way", "One thing for the next day", "Journal"]]; for (let d = a; d <= T; d = E.add(d, 1)) { const x = rec(d), j = LF.J(d) || {}; r.push([d, ...H.map(h => (!E.live(h, d) ? "" : x.h?.[h.id] === 1 ? 1 : x.h?.[h.id] === "s" ? "skip" : E.isDaily(E.sched(h, d)) && !E.dueOn(h, d) ? "" : 0)), x.w, x.waist, x.st, x.wo?.name, j.r, j.win, j.hard, j.tom, j.t]); } return r.map(l => l.map(q).join(",")).join("\r\n"); };
 const copy = async (t, m) => { try { await navigator.clipboard.writeText(t); toast(m); } catch { toast("Copying was blocked. Try again."); } };
 const sure = (b, t) => { if (b.dataset.ok) return true; b.dataset.ok = 1; b.textContent = t; return false; };
 
@@ -370,7 +370,8 @@ XT = Extras({ esc, head, E, site: window.hubFiles ? "" : "https://kushalpatel-du
 LF = Life({ $, $$, esc, ic, TICK, nice, E, head, open, close, toast, sure, uid, rec, log, paused, allDays, weights, unit, cur, U, CAT, revDue, meal: d => MU.sum(d), paint: () => paint(), get T() { return T; }, get H() { return H; }, get S() { return S; } });
 TV = Todo({ $, $$, esc, ic, I, TICK, nice, E, head, open, close, redraw, toast, sure, uid, plural, paint: () => paint(), get T() { return T; } });
 ST = Stretch({ $, esc, ic, head, E, TICK, redraw, mark, log, beep, sound, get T() { return T; }, get H() { return H; } });
-Object.assign(DLG, MU.dlg, LF.dlg, XT.dlg, TV.dlg, ST.dlg); Object.assign(ACT, MU.act, LF.act, XT.act, TV.act, ST.act, { pseg(b) { pv = b.dataset.v; paint(); scrollTo(0, 0); } }); Object.assign(SUB, MU.sub, LF.sub, TV.sub);
+SC = Screen({ $, esc, head, E, nice, rec, setDay, close, toast, redraw, err, get T() { return T; }, get S() { return S; } });
+Object.assign(DLG, MU.dlg, LF.dlg, XT.dlg, TV.dlg, ST.dlg, SC.dlg); Object.assign(ACT, MU.act, LF.act, XT.act, TV.act, ST.act, SC.act, { pseg(b) { pv = b.dataset.v; paint(); scrollTo(0, 0); } }); Object.assign(SUB, MU.sub, LF.sub, TV.sub, SC.sub);
 // The copy that runs as its own site adds its sync screens here (site/sync.js). In Claude nothing is listening.
 window.hubExt?.({ DLG, ACT, SUB, $, esc, head, open, close, redraw, toast, sure, copy, plural, nice });
 document.addEventListener("click", e => { if (e.target.id === "dlg") return close(); const b = e.target.closest("[data-a]"); if (b && !b.disabled && b.tagName !== "SELECT") ACT[b.dataset.a]?.(b); });

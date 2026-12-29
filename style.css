@@ -281,3 +281,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 .stctl{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:10px;margin-top:14px}.stctl .btn{padding:0 8px}.stctl .btn:disabled{opacity:.4}
 .stdone{text-align:center;padding:26px 0 6px}.stdone .chk{margin:0 auto 12px;width:60px;height:60px;--c:var(--ok);background:var(--c);color:var(--on);box-shadow:none}.stdone .chk svg{width:30px}.stdone p{margin-top:6px;color:var(--mut)}
 [data-dense] .psl li{grid-template-columns:84px minmax(0,1fr);gap:12px;padding:8px 0}[data-dense] .hb .go{width:40px}
+/* Screen time: bars for a run of days, with the daily limit drawn across */
+svg.scr{display:block;width:100%;height:auto;margin-top:10px;touch-action:manipulation}.scr text{font-size:12px;fill:var(--mut)}.scr text.on{fill:var(--ink);font-weight:700}
+.scb{fill:var(--a1);opacity:.8}.scr.pick .scb{opacity:.45}.scr.pick .scb.on{opacity:1}.sc0{fill:var(--mut);opacity:.5}
+.scx{stroke:var(--line);stroke-width:1}.scl{stroke:var(--mut);stroke-width:1.2;stroke-dasharray:4 4;fill:none}.sch{fill:transparent;cursor:pointer}
