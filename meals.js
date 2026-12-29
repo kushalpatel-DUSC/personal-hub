@@ -1,5 +1,5 @@
 /* Meals inside the app: the day's meals on Today, the Meals tab (week plan, recipes, groceries) and the meal sheets.
-   Saved documents: "food" holds the meal numbers, "w-<monday>" holds one week: its grocery ticks and the days with
+   Saved documents: "food" holds the meal numbers, "prices" holds the grocery prices typed in (p: item to dollars, d: item to the day it was typed), "w-<monday>" holds one week: its grocery ticks and the days with
    something picked or eaten. You choose each meal: a day stays empty until you pick, or ask for the rest to be filled in. */
 const Meals = c => {
   const { $, esc, ic, I, TICK, nice, E, head, open, close, toast, copy } = c, D = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -123,18 +123,22 @@ const Meals = c => {
       body = `<div style="padding:6px 14px 12px"><div class="seg" role="group" aria-label="Kind of meal">${Object.entries(SLOT).map(([k, l]) => `<button data-a="mfilt" data-v="${k}" aria-pressed="${mf === k}">${l}${k === "s" ? "s" : ""}</button>`).join("")}</div></div>` +
         favs(K.mealsOf(mf)).map(m => `<div class="hb ml"><button class="t" data-a="open" data-k="recipe" data-x="${m.id}"><span class="chk">${ic(ICONS[SI[m.type]])}</span><span><span class="nm">${esc(m.name)}</span><span class="sm mut">${esc(meta(m))}</span></span></button><span class="kp" style="padding:0 14px 0 6px;align-self:center"><b>${m.k}</b> cal<br>${m.p} g</span></div>`).join("");
     } else {
-      const gl = K.groceryList(wd, planOf, S0), chk = wk(mw).chk || {}, all = gl.groups.flatMap(g => g.rows), left = all.filter(r => !chk[r.key]).length;
-      const gr = (r, pantry) => `<button class="gr" data-a="mshop" data-k="${r.key}" role="checkbox" aria-checked="${!!chk[r.key]}"><span class="bx">${TICK}</span><span class="g"><b>${esc(r.name)}</b>${r.note ? `<small class="${r.flag ? "fl" : ""}">${esc(r.note)}</small>` : ""}</span><span class="kp">${pantry ? "" : `<b>${esc(r.buy)}</b>`}<small>${pantry ? "uses " : "need "}${esc(r.need)}</small></span></button>`;
-      body = `<div class="pad" style="padding-top:8px;padding-bottom:4px"><div class="row"><h2 class="g">${left} to buy</h2><button class="btn q" data-a="mcopy">Copy list</button></div><p class="sm mut" style="margin-top:6px">Built from the meals picked for this week, lunch prep included. Cook-night dinners count for ${S0.people}${S0.kidWeekend ? ", weekend family breakfasts for " + S0.brunch : ""}.</p></div>` +
+      const gl = K.groceryList(wd, planOf, S0, Store.docs.prices), chk = wk(mw).chk || {}, all = gl.groups.flatMap(g => g.rows), left = all.filter(r => !chk[r.key]).length;
+      const $m = K.fmtMoney, priced = all.filter(r => r.cost != null), add = rs => rs.reduce((t, r) => t + r.cost, 0), est = priced.filter(r => r.est).length, tAll = add(priced), tLeft = add(priced.filter(r => !chk[r.key])), ab = est ? "about " : "", Ab = est ? "About " : "";
+      const total = !priced.length ? "" : `<p class="tot"${est ? "" : ' data-own="1"'}>${left === all.length ? `<b>${Ab}${$m(tAll)}</b> for this list` : !left ? `All ticked. The list comes to <b>${ab}${$m(tAll)}</b>` : `<b>${Ab}${$m(tLeft)}</b> left to buy, ${$m(tAll)} for the whole list`}.</p><p class="sm mut">${est === priced.length ? "These prices are estimates for an organic grocery store, not your store's shelf prices. Tap Prices to type what you see on the shelf or your receipt." : est ? `${est} of ${priced.length} prices are still estimates, marked est. Tap Prices to type the rest.` : "Every price here is one you typed."}${gl.pantry.length ? " Pantry staples are not counted." : ""}</p>`;
+      const gr = (r, pantry) => `<button class="gr" data-a="mshop" data-k="${r.key}" role="checkbox" aria-checked="${!!chk[r.key]}"><span class="bx">${TICK}</span><span class="g"><b>${esc(r.name)}</b>${r.note ? `<small class="${r.flag ? "fl" : ""}">${esc(r.note)}</small>` : ""}</span><span class="kp">${pantry ? "" : `<b>${esc(r.buy)}</b>`}<small>${pantry ? "uses " : "need "}${esc(r.need)}</small>${r.cost != null ? `<small class="pr">${$m(r.cost)}${r.est ? "<i> est.</i>" : ""}</small>` : ""}</span></button>`;
+      body = `<div class="pad" style="padding-top:8px;padding-bottom:4px"><div class="row"><h2 class="g">${left} to buy</h2>${priced.length ? `<button class="btn q" data-a="open" data-k="prices">Prices</button>` : ""}<button class="btn q" data-a="mcopy">Copy list</button></div>${total}<p class="sm mut" style="margin-top:6px">Built from the meals picked for this week, lunch prep included. Cook-night dinners count for ${S0.people}${S0.kidWeekend ? ", weekend family breakfasts for " + S0.brunch : ""}.</p></div>` +
         gl.groups.map(g => `<div class="grp">${esc(g.sec)}</div>` + g.rows.map(r => gr(r)).join("")).join("") + (gl.pantry.length ? `<div class="grp">Pantry staples, check you have them</div>` + gl.pantry.map(r => gr(r, 1)).join("") : "") +
         (all.length ? `<div class="pad" style="padding-top:10px"><button class="btn q" data-a="mclear">Untick all</button></div>` : `<p class="pad mut">Nothing to buy yet. Pick meals for this week and the list builds itself.</p>`);
     }
     return hero + `<div class="sheet">${body}</div>`;
   }
   function shopText() {
-    const gl = K.groceryList(week(mw), planOf, S()), chk = wk(mw).chk || {}; let t = `Groceries, ${nice(mw).slice(5)} to ${nice(E.add(mw, 6)).slice(5)}\n`;
+    const gl = K.groceryList(week(mw), planOf, S(), Store.docs.prices), chk = wk(mw).chk || {}; let t = `Groceries, ${nice(mw).slice(5)} to ${nice(E.add(mw, 6)).slice(5)}\n`;
     for (const g of gl.groups) { const r = g.rows.filter(x => !chk[x.key]); if (r.length) t += `\n${g.sec.toUpperCase()}\n` + r.map(x => `- ${x.name}: ${x.buy}${x.flag ? ` (${x.note})` : ""}`).join("\n") + "\n"; }
     const p = gl.pantry.filter(x => !chk[x.key]); if (p.length) t += "\nPANTRY, CHECK YOU HAVE\n" + p.map(x => `- ${x.name}${x.flag ? ` (${x.note})` : ""}`).join("\n") + "\n";
+    const pr = gl.groups.flatMap(g => g.rows).filter(x => !chk[x.key] && x.cost != null), es = pr.filter(x => x.est).length;
+    if (pr.length) t += `\n${es ? "About " : ""}${K.fmtMoney(pr.reduce((a, x) => a + x.cost, 0))} to buy${es ? `, with ${es} of ${pr.length} prices estimated` : ""}${p.length ? ", pantry staples not counted" : ""}.\n`;
     return t;
   }
   function setupCard() {
@@ -188,6 +192,12 @@ const Meals = c => {
       return head(m.name, SLOT[m.type]) + recipe(m, 1, sn) + (on() && !m.off ? `<h3 style="margin-top:20px">Add to a day</h3><div class="chips">${[0, 1, 2, 3, 4, 5, 6].map(i => { const d = E.add(c.T, i); return `<button class="chip" data-a="madd" data-d="${d}" data-id="${m.id}">${i === 0 ? "Today" : i === 1 ? "Tomorrow" : D[E.dow(d)] + " " + +d.slice(8)}</button>`; }).join("")}</div><p class="sm mut" style="margin-top:10px">${m.type === "s" ? "Adds it as an extra snack." : "Replaces that day's " + SLOT[m.type].toLowerCase() + "."}</p>` : "");
     },
     mquick(d) { return head("Log something else", nice(d)) + `<form class="form" id="fquick" data-d="${esc(d)}"><label>What was it<input id="q-n" maxlength="60" required autocomplete="off" placeholder="Restaurant burrito"></label><div class="f2"><label>Calories<input id="q-k" type="number" inputmode="numeric" min="0" max="5000" required></label><label>Protein, g<input id="q-p" type="number" inputmode="numeric" min="0" max="400" value="0"></label></div><p class="sm mut">A rough guess is fine. It counts toward the day right away.</p><button class="btn">Add</button></form>`; },
+    prices() {
+      const gl = K.groceryList(week(mw), planOf, S(), Store.docs.prices);
+      if (!gl.groups.length) return head("Prices", "This week's list") + `<p class="mut" style="margin-top:14px">Nothing to buy yet. Pick meals for this week and the list builds itself.</p>`;
+      const row = r => { const e = K.PRICE_EST[r.key]; return `<label class="prw"><span class="g">${esc(r.name)}<small>${esc(r.per)}${r.est ? "" : r.on ? " · typed " + esc(nice(r.on).slice(5)) : " · your price"}</small></span><span class="pin"><i>$</i><input data-k="${r.key}" inputmode="decimal" autocomplete="off" maxlength="8" value="${r.est ? "" : r.price.toFixed(2)}" placeholder="${e ? e.toFixed(2) : ""}" aria-label="Price of ${esc(r.name)}, ${esc(r.per)}"></span></label>`; };
+      return head("Prices", "For the items on this week's list") + `<form class="form" id="fprices"><p class="sm mut">Type what you pay at your store, from the shelf tag or your receipt. A box left empty uses the estimate shown in it.</p><div class="prl">${gl.groups.map(g => `<h3>${esc(g.sec)}</h3>` + g.rows.map(row).join("")).join("")}</div><p class="err sm" style="color:var(--bad)" role="alert"></p><button class="btn">Save prices</button></form>`;
+    },
     msetup() {
       const s = S(), ws = c.weights(), tw = ws.length ? E.trend(ws).pop()[2] : 0, n = (id, l, v, a) => `<label>${l}<input id="${id}" type="number" inputmode="decimal" required value="${v}" ${a}></label>`, days = (p, on) => `<div class="dys">${D.map((x, i) => `<label><input type="checkbox" id="${p}${i}" ${on.includes(i) ? "checked" : ""}><span>${x}</span></label>`).join("")}</div>`;
       return head("Meal numbers", "These set your calorie and protein targets.") + `<form class="form" id="fmsetup"><div class="f2"><label>Sex<select id="ms-sex"><option value="male" ${s.sex === "male" ? "selected" : ""}>Male</option><option value="female" ${s.sex === "female" ? "selected" : ""}>Female</option></select></label>${n("ms-age", "Age", s.age, 'min="14" max="100" step="1"')}</div>
@@ -253,6 +263,17 @@ const Meals = c => {
       const it = { id: "own", n, k: Math.round(num("#o-k", 0, 5000)), p: Math.round(num("#o-p", 0, 400)) }, had = !!itemAt(planOf(d), slot, i);
       withPlan(d, p => { const old = itemAt(p, slot, i); if (old?.id === "own" && old.done) it.done = true; put(p, slot, i, it); });
       close(); toast(i < 0 ? "Snack added" : SLOT[slot] + (had ? " changed" : " picked"));
+    },
+    fprices(f) {
+      const P = Store.docs.prices || {}, p = {}, d = {}, was = {}, wasD = {}; let n = 0;
+      for (const i of f.querySelectorAll("input[data-k]")) {
+        i.removeAttribute("aria-invalid"); const k = i.dataset.k, t = i.value.trim().replace(/^\$\s*/, ""), old = K.priceOf(k, P), cur = old.est ? null : old.v; let v = null;
+        if (t) { if (!/^(\d{1,3}(\.\d{0,2})?|\.\d{1,2})$/.test(t) || !(+t > 0)) { i.setAttribute("aria-invalid", "true"); return c.err(`The price for ${K.ING[k].name} doesn't read as an amount. Type it like 3.99.`); } v = Math.round(+t * 100) / 100; }
+        if (v !== cur) { p[k] = v; d[k] = v == null ? null : c.T; was[k] = cur; wasD[k] = cur == null ? null : old.on || null; n++; }
+      }
+      if (!n) { close(); return toast("No prices changed"); }
+      Store.push(["merge", "prices", { p, d }]); close();
+      toast(n === 1 ? "1 price saved" : n + " prices saved", () => Store.push(["merge", "prices", { p: was, d: wasD }]));
     },
     fmsetup() {
       const pick = p => D.map((_, i) => i).filter(i => $("#" + p + i).checked), was = Store.docs.food;

@@ -102,6 +102,19 @@ const ING_ROWS = {
 
 const SECTIONS = ['Produce', 'Fish & seafood', 'Plant protein & fridge', 'Frozen', 'Bread & grains', 'Canned & jarred', 'Pantry'];
 
+/* Rough prices in US dollars for the way each item is bought: one pack as labelled above, one piece, or one pound (fish).
+   They are estimates for an organic grocery store, not any one store's shelf prices, and are always shown marked as estimates.
+   A price typed in the app replaces the estimate for that item. Pantry staples carry no price: the list only asks you to check them. */
+const PRICE_EST = {
+  spinach: 3.99, greens: 3.99, pepper: 2.29, onion: 0.99, broccoli: 4.49, cucumber: 1.79, tomatoes: 4.49, potato: 0.99, avocado: 2.29, apple: 1.25,
+  dates: 5.99, lime: 0.69, lemon: 0.99, garlic: 1.29, ginger: 1.29, cabbage: 3.49, carrot: 1.99, cilantro: 1.99, dill: 2.49, bokchoy: 2.99,
+  salmon: 16.99, cod: 13.99, shrimp: 13.99, smoked: 9.99, tuna: 3.49, cansalmon: 4.99,
+  tofu: 2.99, tempeh: 3.99, soymilk: 4.49, soyyogurt: 1.99, hummus: 4.99,
+  edamame: 3.99, blueberries: 6.99, strawberries: 5.99, mango: 5.49, cherries: 6.99,
+  bread: 5.99, tortilla: 4.49, pita: 3.99, ricecake: 3.99, crackers: 4.99, chips: 4.49, rice: 2.99, quinoa: 5.49, gfpasta: 4.29, lentilpasta: 3.99, pasta: 2.99,
+  blackbeans: 1.99, chickpeas: 1.99, whitebeans: 1.99, kidney: 1.99, lentils: 2.49, applesauce: 4.49, dicedtom: 2.29, coconut: 2.99, salsa: 4.99, crunchy: 4.49,
+};
+
 /* Meals. type: b = breakfast, l = lunch, d = dinner, s = snack.
    tags: smoothie, ahead (make the night before), batch (cook once for several lunches),
    assemble (5-minute pack), nocook, weekend, pre / post (workout timing),
@@ -735,13 +748,29 @@ function groceryNeeds(dates, planOf, S) {
   }
   return need;
 }
+// How many to buy: pounds (in quarters) for fish, pieces, or packs.
+function buyCount(g, qty) {
+  if (g.mode === 'lb') return Math.ceil(qty / 16 / 0.25 - 1e-9) * 0.25;
+  if (g.mode === 'each') return Math.ceil(qty - 1e-9);
+  return Math.max(1, Math.ceil(qty / g.per - 1e-9));
+}
 function buyText(g, qty) {
-  if (g.mode === 'lb') { const lb = Math.ceil(qty / 16 / 0.25 - 1e-9) * 0.25; return fmtNum(lb) + ' lb'; }
-  if (g.mode === 'each') return String(Math.ceil(qty - 1e-9));
-  const n = Math.max(1, Math.ceil(qty / g.per - 1e-9));
+  const n = buyCount(g, qty);
+  if (g.mode === 'lb') return fmtNum(n) + ' lb';
+  if (g.mode === 'each') return String(n);
   return g.pack ? n + ' × ' + g.pack : String(n);
 }
-function groceryList(dates, planOf, S) {
+// What one price covers, in words.
+function perLabel(g) { return g.mode === 'lb' ? 'a pound' : g.mode === 'each' ? 'each' : 'one ' + (g.pack || 'pack'); }
+// The price of one item: the one typed in the app when there is one, else the estimate. P is the saved "prices" document.
+function priceOf(key, P) {
+  const own = P && P.p ? P.p[key] : null;
+  if (typeof own === 'number' && isFinite(own) && own > 0) return { v: own, est: false, on: (P.d && P.d[key]) || '' };
+  const e = PRICE_EST[key];
+  return { v: typeof e === 'number' ? e : null, est: true, on: '' };
+}
+function fmtMoney(n) { return '$' + (Math.round(n * 100) / 100).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+function groceryList(dates, planOf, S, P) {
   const need = groceryNeeds(dates, planOf, S);
   const groups = SECTIONS.map((sec) => ({ sec, rows: [] }));
   const pantry = [];
@@ -750,7 +779,10 @@ function groceryList(dates, planOf, S) {
     if (!q) continue;
     const g = ING[key];
     const row = { key, name: g.name, need: fmtQty(q) + (g.unit ? ' ' + plural(g.unit, q) : ''), buy: buyText(g, q), note: g.note, flag: /^(Check label|Pea or soy)/.test(g.note) };
-    if (g.staple) pantry.push(row); else groups.find((x) => x.sec === g.sec).rows.push(row);
+    if (g.staple) { pantry.push(row); continue; }
+    const pr = priceOf(key, P);
+    Object.assign(row, { n: buyCount(g, q), per: perLabel(g), price: pr.v, est: pr.est, on: pr.on, cost: pr.v == null ? null : Math.round(buyCount(g, q) * pr.v * 100) / 100 });
+    groups.find((x) => x.sec === g.sec).rows.push(row);
   }
   return { groups: groups.filter((x) => x.rows.length), pantry };
 }
@@ -779,6 +811,6 @@ function ingLine(key, q) {
 }
 function sizeLabel(s) { return s && s !== 1 ? '× ' + fmtNum(s) : ''; }
 
-return { ING, MEALS, MEAL_ROWS, SECTIONS, TYPE_NAME, ACTIVITY, HOME_LEVELS, DEFAULT_SETTINGS, withDefaults, targetsOf, tableOf, itemInfo, planRows, dayTotals, dayStatus, genWeek, fillSnacks, fillPlans, lunchBatches, groceryList, fmtInt, fmtNum, fmtQty, ingLine, mealsOf, hasTag };
+return { ING, MEALS, MEAL_ROWS, SECTIONS, TYPE_NAME, ACTIVITY, HOME_LEVELS, DEFAULT_SETTINGS, withDefaults, targetsOf, tableOf, itemInfo, planRows, dayTotals, dayStatus, genWeek, fillSnacks, fillPlans, lunchBatches, groceryList, PRICE_EST, priceOf, perLabel, fmtMoney, fmtInt, fmtNum, fmtQty, ingLine, mealsOf, hasTag };
 })();
 if (typeof module !== "undefined") module.exports = K;

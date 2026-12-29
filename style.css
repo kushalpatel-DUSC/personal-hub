@@ -285,3 +285,12 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 svg.scr{display:block;width:100%;height:auto;margin-top:10px;touch-action:manipulation}.scr text{font-size:12px;fill:var(--mut)}.scr text.on{fill:var(--ink);font-weight:700}
 .scb{fill:var(--a1);opacity:.8}.scr.pick .scb{opacity:.45}.scr.pick .scb.on{opacity:1}.sc0{fill:var(--mut);opacity:.5}
 .scx{stroke:var(--line);stroke-width:1}.scl{stroke:var(--mut);stroke-width:1.2;stroke-dasharray:4 4;fill:none}.sch{fill:transparent;cursor:pointer}
+/* grocery prices: a price on each line of the list, the total, and the sheet where prices are typed */
+.kp small.pr{color:var(--ink);font-weight:650}.kp .pr i{font-style:normal;font-weight:400;color:var(--mut)}
+.gr[aria-checked=true] .kp .pr{color:var(--mut);text-decoration:line-through}
+.tot{margin-top:10px;font-size:15px}.tot+.sm{margin-top:3px}
+.prl h3{margin:14px 0 2px;font-size:13px;font-weight:650;color:var(--mut)}.prl h3:first-child{margin-top:0}
+.prw{display:flex;align-items:center;gap:12px;padding:6px 0;border-top:1px solid var(--edge);font-weight:600}
+.prw .g{flex:1;min-width:0}.prw small{display:block;font-weight:400;font-size:13px;color:var(--mut)}
+.pin{flex:none;display:flex;align-items:center;gap:6px}.pin i{font-style:normal;color:var(--mut)}
+.prw input{width:92px;min-height:44px;text-align:right}.prw input[aria-invalid=true]{border-color:var(--bad)}
